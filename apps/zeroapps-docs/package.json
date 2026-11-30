@@ -12,7 +12,7 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight": "0.43.2",
     "starlight-llms-txt": "0.12.0",
     "starlight-page-actions": "0.7.1"
   },
@@ -21,7 +21,7 @@
     "@zero/eslint-config": "workspace:*",
     "astro": "^7.4.13",
     "eslint": "10.14.0",
-    "eslint-plugin-astro": "^3.2.1",
+    "eslint-plugin-astro": "^3.2.2",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "typescript": "6.0.3",
     "wrangler": "^4.165.0"
