@@ -19,7 +19,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@zero/eslint-config": "workspace:*",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "eslint": "10.14.0",
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-jsx-a11y": "^6.10.2",
