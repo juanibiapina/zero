@@ -14,8 +14,8 @@
     "src"
   ],
   "dependencies": {
-    "@tanstack/db": "1.0.0-rc.1.6",
-    "@tanstack/query-db-collection": "1.5.3",
+    "@tanstack/db": "1.0.0-rc.1.7",
+    "@tanstack/query-db-collection": "1.5.4",
     "@zeroapps/recurrence": "workspace:*",
     "date-fns": "^4.4.0",
     "fractional-indexing": "^4.0.0",
