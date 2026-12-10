@@ -190,8 +190,9 @@ export const todoOperations: readonly TodoOperation[] = [
     description:
       "List Tasks not completed, in the user's manual order, including Tasks scheduled for a later day. " +
       "A Task is the only to-do item; it is loose or belongs to a Project. " +
-      "showUpDate is the day it reaches Home, or null for no date. Home hides a Task whose showUpDate is after today, and an undated " +
-      "Task whose Project has an open Waiting condition or After: do not report those as due or current. Pass view home to get exactly the Tasks the user sees on Home today. " +
+      "showUpDate is the day it reaches Home, or null for no date. Home shows a Task when it has no showUpDate and is loose or in an active " +
+      "Project, or when its showUpDate has arrived and it is loose or in an active, waiting or after Project. Report only Tasks on Home as due or current. " +
+      "Pass view home to get exactly the Tasks the user sees on Home today. " +
       "Recurring Tasks carry recurrence and recurrenceDate (the current occurrence). " +
       "parent is null for a loose Task, { kind: project, projectId } for a Project Task, or { kind: medicine, medicineId, role } " +
       "for a Medicine Task; role restock means Zero added it because the supply ran low. " +

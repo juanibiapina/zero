@@ -476,7 +476,7 @@ describe("ProjectsPage", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
   });
 
-  it("keeps the date control usable after an offline-capable reorder", async () => {
+  it("keeps a task row usable after an offline-capable reorder", async () => {
     setApi([project("1", "Run a 5K")], [
       { ...task("a", "first", "1"), sortKey: "a1", showUpDate: null },
       { ...task("b", "second", "1"), sortKey: "a3", showUpDate: null },
@@ -487,7 +487,7 @@ describe("ProjectsPage", () => {
     await moveWithKeyboard("second", "ArrowUp");
 
     const first = screen.getByRole("button", { name: 'Complete "first"' }).closest("li")!;
-    expect(within(first).getByRole("button", { name: "Add a date" })).toBeEnabled();
+    expect(within(first).getByRole("button", { name: 'Edit "first"' })).toBeEnabled();
   });
 
   it("completes a task from the detail screen and offers Undo that reopens it", async () => {

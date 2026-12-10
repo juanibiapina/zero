@@ -31,7 +31,6 @@ import {
 } from "@/components/ui/popover";
 import { ErrorText } from "@/components/ConnectionStatus";
 import { ProjectOptionList } from "@/components/ProjectOptionList";
-import { CalendarGlyph, ScheduleMenu } from "@/components/schedule-menu";
 import { useTaskEditor } from "@/components/task-editor";
 import { reportTodoError } from "@/lib/todo-feedback";
 import { useTodoAdd, type TodoAddKind } from "@/components/todo-composer";
@@ -428,7 +427,6 @@ function ProjectHeader({
     <Sheet open={statusOpen} onClose={() => setStatusOpen(false)} title="Project status">
       <div className="flex flex-col gap-4">
         <p className="font-medium">{PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}{statusContext ? ` · ${statusContext}` : ""}</p>
-        <p className="text-sm text-muted-foreground">{{ active: "This Project has dated work available now.", next: "Give a Task a date to bring this Project forward.", waiting: "This Project has future-dated work or a Waiting condition to review.", after: "This Project follows another Project's completion.", backlog: "This Project stays in Backlog until you move it out.", done: "This Project is complete." }[displayStatus]}</p>
         <Button variant="outline" onClick={() => { setStatusOpen(false); onState(project.state === "backlog" ? "in-play" : "backlog"); }}>{project.state === "backlog" ? "Move out of backlog" : "Move to backlog"}</Button>
         <Button onClick={() => { setStatusOpen(false); onState("done"); }}>Mark done</Button>
       </div>
@@ -535,49 +533,6 @@ function MenuItem({
   );
 }
 
-function TaskDateChip({
-  showUpDate,
-  onPick,
-}: {
-  showUpDate: string | null;
-  onPick: (date: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const today = useLocalDay();
-  const scheduled = showUpDate != null;
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={
-            scheduled ? `Reschedule (${showUpDate})` : "Add a date"
-          }
-          className={cn(
-            "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors",
-            scheduled
-              ? "font-medium text-primary hover:bg-primary/10"
-              : "text-muted-foreground/60 hover:bg-accent hover:text-muted-foreground",
-          )}
-        >
-          <CalendarGlyph className="size-3.5" />
-          <span>{scheduled ? scheduleLabel(showUpDate, today) : "No date"}</span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <ScheduleMenu
-          today={today}
-          selected={showUpDate}
-          onPick={(d) => {
-            onPick(d);
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function ProjectTasks({
   api,
   projectId,
@@ -618,14 +573,6 @@ function ProjectTasks({
     tx.when("settled").catch((error) => onError(messageOf(error)));
   };
 
-  const onSchedule = useCallback(
-    (t: Task, showUpDate: string | null) => {
-      const tx = api.reschedule(t.id, showUpDate);
-      tx.when("settled").catch((e) => onError(messageOf(e)));
-    },
-    [api, onError],
-  );
-
   if (list.length === 0) return null;
 
   return (
@@ -655,7 +602,6 @@ function ProjectTasks({
                 task={task}
                 onComplete={() => onComplete(task)}
                 onOpen={() => onOpen(task)}
-                onSchedule={(date) => onSchedule(task, date)}
               />
             ))}
           </ul>
@@ -669,12 +615,10 @@ function ProjectTaskRow({
   task,
   onComplete,
   onOpen,
-  onSchedule,
 }: {
   task: Task;
   onComplete: () => void;
   onOpen: () => void;
-  onSchedule: (date: string | null) => void;
 }) {
   const {
     attributes,
@@ -684,6 +628,8 @@ function ProjectTaskRow({
     transition,
     isDragging,
   } = useSortable({ id: task.id });
+  const today = useLocalDay();
+  const scheduled = task.showUpDate == null ? null : scheduleLabel(task.showUpDate, today);
   const dragStyle = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -725,8 +671,7 @@ function ProjectTaskRow({
         className="size-5 shrink-0 rounded-full border-2 border-muted-foreground/50 transition-colors hover:border-primary hover:bg-primary/10"
         onClick={onComplete}
       />
-      <button type="button" className="min-w-0 flex-1 break-words text-left text-sm" aria-label={[`Edit "${task.text}"`, taskRecurrenceLabel(task)].filter(Boolean).join(", ")} onClick={onOpen}><span>{task.text}</span><TaskRecurrence task={task} /></button>
-      <TaskDateChip showUpDate={task.showUpDate} onPick={onSchedule} />
+      <button type="button" className="min-w-0 flex-1 break-words text-left text-sm" aria-label={[`Edit "${task.text}"`, scheduled && `scheduled ${scheduled}`, taskRecurrenceLabel(task)].filter(Boolean).join(", ")} onClick={onOpen}><span>{task.text}</span>{scheduled ? <span className="block text-xs text-muted-foreground">Scheduled · {scheduled}</span> : null}<TaskRecurrence task={task} /></button>
     </li>
   );
 }

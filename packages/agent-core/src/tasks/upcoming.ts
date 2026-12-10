@@ -1,11 +1,3 @@
-// The Upcoming view: open tasks scheduled for a future day, grouped by day. The
-// complement of Home — homeTasks keeps what has shown up (undated or showUpDate
-// <= today) and is available; this keeps what is still ahead (showUpDate >
-// today), with NO other gate: every postponed task is here, loose or project,
-// taken-on or not. A task belongs to at most one of the two views for a given
-// day, so there is no overdue or today case here. Pure, so both the web and
-// mobile screens share one tested grouping and it is unit-tested without a UI.
-
 import { compareByOrder } from "./order";
 import type { Task } from "../taskdo/types";
 

@@ -58,9 +58,6 @@ function UpcomingRow({
   );
 }
 
-// Upcoming lists tasks scheduled for a future day, grouped into day sections.
-// The complement of Home: what has shown up stays on Home, what is still ahead
-// shows here — every future-dated open task, loose or project, no other gate.
 export default function UpcomingScreen() {
   const replica = useTodoReplica();
 

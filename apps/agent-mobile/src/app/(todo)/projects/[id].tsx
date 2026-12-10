@@ -781,8 +781,6 @@ function conditionLabel(condition: WaitingCondition): string {
   return condition.kind === 'free-text' ? condition.text : '';
 }
 
-// After rows render as navigable Project identities. Manual conditions remain
-// under Waiting on. Future Task dates stay in status and Task presentation.
 function ProjectWaits({
   project,
   waitsApi,

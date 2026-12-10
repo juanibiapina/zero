@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { isNull, type Transaction } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
-import { TaskDraft, toast, type ProjectSelection, type TaskdoReplica } from "@zero/agent-core";
+import { showsOnHome, TaskDraft, toast, type ProjectSelection, type TaskdoReplica } from "@zero/agent-core";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,8 +18,9 @@ import { useProjectSuggestion } from "@/lib/project-suggestion";
 export type TodoAddKind = "task" | "project" | "waiting" | "after" | "shopping";
 const LABELS: Record<TodoAddKind, string> = { task: "Task", project: "Project", waiting: "Waiting condition", after: "After project", shopping: "Shopping" };
 
-export function TodoComposer({ replica, projectId: contextProjectId = null, initialKind = "task", kinds: kindsOverride, onCreated, onDraftChange }: {
+export function TodoComposer({ replica, home = false, projectId: contextProjectId = null, initialKind = "task", kinds: kindsOverride, onCreated, onDraftChange }: {
   replica: TaskdoReplica;
+  home?: boolean;
   projectId?: string | null;
   initialKind?: TodoAddKind;
   kinds?: TodoAddKind[];
@@ -109,7 +110,8 @@ export function TodoComposer({ replica, projectId: contextProjectId = null, init
         });
       } else {
         await persist(replica.tasks.add(title, effectiveDate, projectId, recurrence), () => {
-          if (projectId && projectId !== contextProjectId) {
+          const landsOnHome = showsOnHome({ showUpDate: effectiveDate, completedAt: null, parent: projectId ? { kind: "project", projectId } : null }, projects, conditions, today);
+          if (projectId && projectId !== contextProjectId && !(home && landsOnHome)) {
             const project = projects.find((item) => item.id === projectId);
             const future = effectiveDate != null && effectiveDate > today;
             toast("Filed to project", { description: future ? "Upcoming" : project ? `${project.icon} ${project.title}` : undefined,

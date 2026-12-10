@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-10: Adding a task to a project from Home no longer shows "Filed to project" when the task stays on Home.
+
 - 2026-12-10: Remove the Next group from Projects. A project is Active unless it is waiting on something or comes after another project, and dating a task no longer changes a project's status.
 
 - 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is waiting on something or comes after another project. To do one task of such a project now, give it today's date.

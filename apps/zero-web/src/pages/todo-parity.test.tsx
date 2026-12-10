@@ -34,8 +34,11 @@ afterEach(async () => {
   await Promise.all(opened.splice(0).map((replica) => replica.close()));
 });
 
+const edit = (text: string, recurrence?: string) =>
+  new RegExp(`^Edit "${text}"(, scheduled [^,]+)?${recurrence ? `, ${recurrence}` : ""}$`);
+
 async function rename(oldText: string, text: string) {
-  fireEvent.click(await screen.findByRole("button", { name: `Edit "${oldText}"` }));
+  fireEvent.click(await screen.findByRole("button", { name: edit(oldText) }));
   fireEvent.change(screen.getByRole("textbox", { name: "Task text" }), { target: { value: text } });
 }
 
@@ -47,7 +50,7 @@ describe("web todo parity", () => {
     const before = task("t", "Water plants", { parent: projectParent("p"), showUpDate: origin, recurrenceDate: origin, recurrence });
     const replica = open(path, { projects: [project("p", "Garden")], tasks: [before] });
     expect(await screen.findByText("Every day")).toBeVisible();
-    expect(screen.getByRole("button", { name: 'Edit "Water plants", Every day' })).toBeVisible();
+    expect(screen.getByRole("button", { name: edit("Water plants", "Every day") })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: 'Complete "Water plants"' }));
     const toast = defaultToastController.getSnapshot()[0];
     expect(toast.message).toMatch(/^Completed · Next:/);
@@ -195,7 +198,7 @@ describe("web todo parity", () => {
     if (parsed.kind !== "scheduled" || parsed.schedule.kind !== "recurring") throw new Error("Expected repeat");
     const before = task("t", "Inspect", { parent: projectParent("p"), showUpDate: tomorrow(localToday()), recurrence: parsed.schedule.recurrence, recurrenceDate: parsed.schedule.recurrence.origin });
     const replica = open(path, { projects: [project("p", "Renovate")], tasks: [before] });
-    fireEvent.click(await screen.findByRole("button", { name: 'Edit "Inspect", Every day' }));
+    fireEvent.click(await screen.findByRole("button", { name: edit("Inspect", "Every day") }));
     fireEvent.click(screen.getByRole("button", { name: "every day" }));
     fireEvent.click(screen.getByRole("button", { name: "Complete forever" }));
     await act(async () => { defaultToastController.getSnapshot().find((toast) => toast.message === "Completed forever")!.action!.onPress(); });

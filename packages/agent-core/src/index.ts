@@ -52,7 +52,7 @@ export {
   type ProjectSuggestionRequest,
   type ProjectSuggestionState,
 } from "./tasks/project-suggestion";
-export { homeTasks } from "./tasks/home";
+export { homeTasks, showsOnHome } from "./tasks/home";
 export {
   dayLabel,
   monthMatrix,

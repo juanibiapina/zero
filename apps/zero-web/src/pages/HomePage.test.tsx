@@ -253,7 +253,7 @@ describe("HomePage", () => {
     );
   });
 
-  it("files a dateless task to a project from the composer: on Home, with a toast", async () => {
+  it("files a dateless task to an Active project from the composer onto Home, with no toast", async () => {
     setApi([], [projectRow("p", { title: "Diploma", icon: "🎓" })]);
     render(<HomePage />, { wrapper: MemoryRouter });
 
@@ -268,15 +268,28 @@ describe("HomePage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add" }));
     });
 
-    await waitFor(() =>
-      expect(defaultToastController.getSnapshot()).toHaveLength(1),
-    );
-    expect(defaultToastController.getSnapshot()[0].message).toBe(
-      "Filed to project",
-    );
     expect(
       await screen.findByRole("button", { name: 'Edit "write thesis"' }),
     ).toBeInTheDocument();
+    expect(defaultToastController.getSnapshot()).toHaveLength(0);
+  });
+
+  it("files a dateless task to a Waiting project off Home, with a toast", async () => {
+    setApi([], [projectRow("p", { title: "Diploma", icon: "🎓" })], [{
+      id: "w", projectId: "p", kind: "free-text", text: "Grades", refId: null,
+      targetStatus: null, createdAt: "2026-01-01T00:00:00.000Z", resolvedAt: null,
+    }]);
+    render(<HomePage />, { wrapper: MemoryRouter });
+    fireEvent.click(await screen.findByRole("button", { name: "Add to a project" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Diploma" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a task" }), {
+      target: { value: "write thesis" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    });
+    await waitFor(() => expect(defaultToastController.getSnapshot()[0]?.message).toBe("Filed to project"));
+    expect(screen.queryByRole("button", { name: 'Edit "write thesis"' })).toBeNull();
   });
 
   it("searches both Task-assignment Project menus", async () => {

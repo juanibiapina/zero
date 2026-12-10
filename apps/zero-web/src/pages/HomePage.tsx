@@ -47,7 +47,7 @@ function Home({ replica }: { replica: TaskdoReplica }) {
   const hydrating = isLoading || projectsLoading || conditionsLoading;
 
   return <div className="flex flex-col gap-6">
-    <TodoComposer replica={replica} />
+    <TodoComposer replica={replica} home />
     {error ? <ErrorText>{error}</ErrorText> : null}
     {view === "loading" || (view === "empty" && hydrating) ? showLoading ? <p className="text-sm text-muted-foreground">Loading your tasks…</p> : <div className="min-h-24" /> : list.length ? <section aria-label="Tasks">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

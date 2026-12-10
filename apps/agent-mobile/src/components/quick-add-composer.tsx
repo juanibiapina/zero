@@ -2,6 +2,8 @@ import { useAuth } from '@clerk/expo';
 import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import {
+  projectParent,
+  showsOnHome,
   ADD_MODE_PLACEHOLDER,
   defaultToastController,
   messageOf,
@@ -276,7 +278,13 @@ export function useQuickAdd({
     defaultToastController.dismiss();
     const tx = replica.tasks.add(prepared.text, effectiveDate, addProjectId, effectiveRecurrence);
     persistThen(tx.when('settled'), () => {
-      if (addProjectId != null && addProjectId !== contextProjectId) {
+      const landsOnHome = showsOnHome(
+        { showUpDate: effectiveDate, completedAt: null, parent: addProjectId ? projectParent(addProjectId) : null },
+        projects,
+        conditions,
+        today,
+      );
+      if (addProjectId != null && addProjectId !== contextProjectId && !(surface.kind === 'home' && landsOnHome)) {
         showTaskDestination(
           { showUpDate: effectiveDate, projectId: addProjectId },
           projects,
@@ -300,6 +308,8 @@ export function useQuickAdd({
     effectiveRecurrence,
     contextProjectId,
     projects,
+    conditions,
+    today,
     surface.kind,
   ]);
 
