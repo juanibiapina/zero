@@ -18,8 +18,8 @@
     "@zeroapps/typesafe": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.2",
-    "@cloudflare/workers-types": "^5.20261127.1",
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
     "@zero/eslint-config": "workspace:*",
     "@zero/typescript-config": "workspace:*",
@@ -27,6 +27,6 @@
     "typescript": "6.0.3",
     "vite": "8.4.1",
     "vitest": "^5.1.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.171.1"
   }
 }
