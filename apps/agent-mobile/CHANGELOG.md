@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is waiting on something or comes after another project. Give a task in such a project today's date to do it now, or a future date to keep any task off Home until that day.
+- 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is waiting on something or comes after another project. To do one task of such a project now, give it today's date.
 
 - 2026-11-17: Let agents connected to Zero, such as pi, see just the tasks on your Home today, so they no longer tell you a task is due when it is still scheduled for a later day.
 

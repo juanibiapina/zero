@@ -33,8 +33,8 @@ deliberate interactions; see `docs/entities/README.md`.
 - Home is the flat list of available Tasks.
 - Browse is the rightmost tab; its Upcoming destination holds future-dated Tasks.
 - Projects remains a direct tab grouped by calculated Project status.
-- A Project screen is the durable place to groom Tasks and manage why the
-  Project is Waiting or After something.
+- A Project screen is the durable place to collect Tasks and manage what
+  blocks the Project.
 - A Project screen is a Project workspace: identity, dominant status,
   description, all manual Waiting conditions, After relationships, and Tasks are
   sibling regions in that order. Waiting and After are not Task-list footers.
@@ -45,26 +45,13 @@ deliberate interactions; see `docs/entities/README.md`.
 
 ## Capabilities and Constraints
 
-- A loose Task can appear on Home without a date. A Project Task reaches Home
-  when its date has arrived.
-- An arrived dated Task makes an In-play Project Active. A future dated Task
-  makes it Waiting until that date.
-- A manual Waiting condition means the Project still needs periodic human
-  review or follow-up.
-- After means an In-play Project needs no attention until another Project
-  completes.
-- Dated work overrides After without resolving its relationship. When dated work
-  is gone, the unresolved relationship can return the Project to After.
-- Manual Waiting takes precedence over After when no dated work is active.
-- Backlog and Done remain stronger manual lifecycle decisions. After never moves
-  a Project out of Backlog automatically.
-- Several After relationships use AND semantics.
-- Project-to-Task dependencies, Project-level date conditions, exact times, and
-  Google Calendar event triggers are out of scope for the first After model.
-  Dates belong to Tasks.
+- Which Tasks reach Home and how a Project calculates its status are defined in
+  `docs/entities/`.
+- Dates belong to Tasks. Project-to-Task dependencies, Project-level dates,
+  exact times, and calendar triggers are out of scope.
 - The After section is hidden when empty and collapsed by default when present.
 - Projects show only their dominant current status in the Projects list;
-  overridden After relationships remain visible inside the Project.
+  Waiting conditions and After relationships stay visible inside the Project.
 - There are no product notifications for After resolution yet. Resolution only
   returns the Project to its correctly calculated section.
 
@@ -91,8 +78,8 @@ Waiting and After.
 ## Product Principles
 
 1. Manual lifecycle decisions outrank calculated attention state.
-2. Home shows chosen current work; relationships can remain unresolved without
-   preventing deliberate scheduled work.
+2. Home shows current work: dated work arrives on its day, and undated work
+   stays in its Project while the Project is blocked.
 3. The system must distinguish conditions the user reviews from triggers the
    system can observe.
 4. Completion writes immediately; transient UI never owns or delays the action.

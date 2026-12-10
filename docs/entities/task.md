@@ -15,12 +15,11 @@ explains why they cannot happen yet.
 
 ## Rules
 
-- A Task with an arrived date is on Home.
-- A Task without a date is on Home, loose or in a Project, unless its Project
-  is blocked by an open Waiting condition or an After. To do one Task of a
-  blocked Project, give it today's date.
-- A Task in a Backlog or Done Project stays off Home, with or without a date.
+- Home shows a Task when its date has arrived, or when it has no date and its
+  Project is not [blocked](project.md). To do one Task of a blocked Project,
+  give it today's date.
 - A future date parks any Task in Upcoming. It returns to Home on its day.
+- A Task in a Backlog or Done Project never reaches Home.
 - A repeating Task stays one Task. Completing it moves it to the next date.
   "Every" counts from the planned date and can stay overdue to catch up. "Every!"
   counts from the day you complete it. The Task leaves only when the repeat ends.
@@ -43,10 +42,8 @@ turns it into the schedule. Tapping the phrase keeps the words as plain text.
   until that day. Deleting a Project deletes its Tasks. Moving a Task into a
   Project keeps its date.
 - Waiting: completing a Project Task offers "Waiting for…", to record what the
-  Project now waits for. An open condition keeps the Project's Tasks without a
-  date off Home.
-- After: keeps the Project's Tasks without a date off Home. It never hides a
-  dated Task.
+  Project now waits for.
+- After: none.
 - Medicine: when a Medicine's supply gets low, Zero adds a loose 💊 Task
   "Buy <name>" under it. The Task is yours from then on: Zero never renames,
   dates, or deletes it. Its detail shows "For <Medicine>" instead of the Project

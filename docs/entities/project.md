@@ -20,9 +20,9 @@ conditions, and its After relationships.
   2. Waiting: a Waiting condition is open, or a Task has a future date.
   3. After: another Project it follows is not Done yet.
   4. Next: anything else, including an empty Project.
-- A Task without a date does not make a Project Active.
-- Dating a Task brings a Project forward without touching its After
-  relationships. When that Task is done, After can return.
+- A Project in play is blocked while a Waiting condition is open or a Project
+  it follows is not Done, even when its status is Active. [Task](task.md) says
+  what that means for Home.
 - Projects have no dates. Dates belong to Tasks.
 - Completing a Project happens at once and can be undone.
 
@@ -42,11 +42,8 @@ Tasks. Waiting and After appear only when they have something in them.
 
 ## Interactions
 
-- Task: holds any number. A Task with an arrived date makes it Active. A Task
-  with a future date makes it Waiting until that day. Deleting the Project
-  deletes its Tasks.
-- Waiting: owns any number. One open condition makes it Waiting. Deleting the
-  Project deletes them.
+- Task: holds any number. Deleting the Project deletes its Tasks.
+- Waiting: owns any number. Deleting the Project deletes them.
 - After: a Project can follow other Projects, and others can follow it.
   Completing it releases the Projects that follow it. Undo puts them back.
   Deleting it removes the relationship and warns which Projects can change
