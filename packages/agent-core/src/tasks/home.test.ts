@@ -171,18 +171,21 @@ describe("homeTasks", () => {
     expect(out.map((t) => t.id)).toEqual(["loose"]);
   });
 
-  it("hides undated tasks of a project that follows an unfinished project, but shows its dated ones", () => {
+  it("hides undated tasks of an After project and shows them once a dated task makes it Active", () => {
+    const projects = [project("after"), project("active"), project("released"), project("first"), project("finished", "done")];
+    const conditions = [after("after", "first"), after("active", "first"), after("released", "finished")];
     const out = homeTasks(
       [
-        task({ id: "undated", projectId: "p", showUpDate: null }),
-        task({ id: "dated", projectId: "p", showUpDate: "2026-01-01" }),
-        task({ id: "released", projectId: "q", showUpDate: null }),
+        task({ id: "after-undated", projectId: "after", showUpDate: null }),
+        task({ id: "active-undated", projectId: "active", showUpDate: null }),
+        task({ id: "active-dated", projectId: "active", showUpDate: "2026-01-01" }),
+        task({ id: "released-undated", projectId: "released", showUpDate: null }),
       ],
-      [project("p"), project("q"), project("first"), project("finished", "done")],
-      [after("p", "first"), after("q", "finished")],
+      projects,
+      conditions,
       TODAY,
     );
-    expect(out.map((t) => t.id)).toEqual(["dated", "released"]);
+    expect(out.map((t) => t.id).sort()).toEqual(["active-dated", "active-undated", "released-undated"]);
   });
 
   it("hides a task whose project is missing (deleted/not loaded)", () => {

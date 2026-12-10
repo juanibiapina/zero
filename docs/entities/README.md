@@ -55,7 +55,7 @@ Read a row as "this block, when it meets that one".
 
 | | Task | Project | Waiting | After | Medicine | Night routine | Recording | Shopping item | Prompt |
 |---|---|---|---|---|---|---|---|---|---|
-| **Task** | Shares one manual order | Belongs to at most one. An arrived date makes it Active, a future date makes it Waiting until that day, no date keeps it on Home without changing the Project's attention | Completing a Project Task offers to add what the Project now waits for | Keeps the Project's undated Tasks off Home. After never hides dated work | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
+| **Task** | Shares one manual order | Belongs to at most one. An arrived date makes it Active, a future date makes it Waiting until that day, no date keeps it on Home without changing the Project's attention | Completing a Project Task offers to add what the Project now waits for | Keeps the Project's Tasks off Home while it is After. A dated Task makes it Active | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
 | **Project** | Deleting it deletes its Tasks | After another Project, through After | Owns any number. One open condition makes it Waiting | Completing it releases the Projects that wait for it. Undo restores them | None | None | None | None | None |
 | **Waiting** | None | Belongs to one Project and goes when it goes | Each resolves on its own | Outranks After | None | None | None | None | None |
 | **After** | None | Points from one Project to another. No cycles | Ranks below Waiting | Several on one Project must all resolve | None | None | None | None | None |
@@ -74,7 +74,7 @@ Places and agents:
 
 | | Home | Upcoming | Projects | Medicines | Agents |
 |---|---|---|---|---|---|
-| **Task** | Tasks with an arrived date, and Tasks without a date unless their Project is After another. Never from a Backlog or Done Project | Tasks with a future date | Inside its Project | | List, add, edit, complete, reopen, set repeats, link to a Recording |
+| **Task** | Tasks without a date or with an arrived date, unless their Project is After, Backlog or Done | Tasks with a future date | Inside its Project | | List, add, edit, complete, reopen, set repeats, link to a Recording |
 | **Project** | Next and Waiting Projects, when Home has no Tasks | | Grouped by attention, each with its own workspace | | List, add, edit, change state, delete |
 | **Waiting** | | | In its Project | | List, add, resolve, delete |
 | **After** | | | In its Project, and as its own Projects section | | List, add, delete |

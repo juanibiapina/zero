@@ -16,7 +16,7 @@ explains why they cannot happen yet.
 ## Rules
 
 - A Task without a date is on Home, loose or in a Project, unless its Project
-  is After another Project.
+  is After.
 - A Task in a Backlog or Done Project stays off Home, with or without a date.
 - A future date parks any Task in Upcoming. It returns to Home on its day.
 - A repeating Task stays one Task. Completing it moves it to the next date.
@@ -42,8 +42,8 @@ turns it into the schedule. Tapping the phrase keeps the words as plain text.
   Project keeps its date.
 - Waiting: completing a Project Task offers "Waiting for…", to record what the
   Project now waits for.
-- After: keeps a Project's Tasks without a date off Home. It never hides a
-  Task you dated on purpose.
+- After: keeps a Project's Tasks off Home while the Project is After. Dating a
+  Task makes the Project Active and brings its Tasks back.
 - Medicine: when a Medicine's supply gets low, Zero adds a loose 💊 Task
   "Buy <name>" under it. The Task is yours from then on: Zero never renames,
   dates, or deletes it. Its detail shows "For <Medicine>" instead of the Project

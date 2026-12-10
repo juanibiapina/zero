@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is after another one that is not done yet. Give a task a future date to keep it off Home until that day.
+- 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is After another one. Give a task a future date to keep it off Home until that day.
 
 - 2026-11-13: Change Pause reminders on a medicine to Pause medicine. A paused medicine's page reads "Paused" and says it sends no reminders and uses no pills; Resume medicine continues it.
 
