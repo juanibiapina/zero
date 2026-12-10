@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { homeTasks } from "./home";
 import { projectParent } from "./parent";
-import type { ProjectAfter, Task } from "../taskdo/types";
+import type { ManualWaitingCondition, ProjectAfter, Task } from "../taskdo/types";
 import type { Project } from "../projects/types";
 // The default task's showUpDate; TODAY is a day after it so it is "shown up".
 const TODAY = "2026-01-02";
@@ -42,6 +42,19 @@ function after(projectId: string, refId: string): ProjectAfter {
     refId,
     targetStatus: "done",
     resolvedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+function waitingOn(projectId: string, resolvedAt: string | null = null): ManualWaitingCondition {
+  return {
+    id: `${projectId}-waiting`,
+    projectId,
+    kind: "free-text",
+    text: "a reply",
+    refId: null,
+    targetStatus: null,
+    resolvedAt,
     createdAt: "2026-01-01T00:00:00.000Z",
   };
 }
@@ -171,21 +184,47 @@ describe("homeTasks", () => {
     expect(out.map((t) => t.id)).toEqual(["loose"]);
   });
 
-  it("hides undated tasks of an After project and shows them once a dated task makes it Active", () => {
-    const projects = [project("after"), project("active"), project("released"), project("first"), project("finished", "done")];
-    const conditions = [after("after", "first"), after("active", "first"), after("released", "finished")];
+  it("hides undated tasks of a blocked project and shows its dated ones", () => {
+    const projects = [project("waiting"), project("after"), project("first")];
     const out = homeTasks(
       [
+        task({ id: "waiting-undated", projectId: "waiting", showUpDate: null }),
+        task({ id: "waiting-dated", projectId: "waiting", showUpDate: "2026-01-01" }),
         task({ id: "after-undated", projectId: "after", showUpDate: null }),
-        task({ id: "active-undated", projectId: "active", showUpDate: null }),
-        task({ id: "active-dated", projectId: "active", showUpDate: "2026-01-01" }),
+        task({ id: "after-dated", projectId: "after", showUpDate: "2026-01-01" }),
+      ],
+      projects,
+      [waitingOn("waiting"), after("after", "first")],
+      TODAY,
+    );
+    expect(out.map((t) => t.id).sort()).toEqual(["after-dated", "waiting-dated"]);
+  });
+
+  it("shows undated tasks once the project's blockers are resolved or done", () => {
+    const projects = [project("resolved"), project("released"), project("finished", "done")];
+    const out = homeTasks(
+      [
+        task({ id: "resolved-undated", projectId: "resolved", showUpDate: null }),
         task({ id: "released-undated", projectId: "released", showUpDate: null }),
       ],
       projects,
-      conditions,
+      [waitingOn("resolved", "2026-01-01T00:00:00.000Z"), after("released", "finished")],
       TODAY,
     );
-    expect(out.map((t) => t.id).sort()).toEqual(["active-dated", "active-undated", "released-undated"]);
+    expect(out.map((t) => t.id).sort()).toEqual(["released-undated", "resolved-undated"]);
+  });
+
+  it("shows undated tasks of a project whose only wait is a future-dated task", () => {
+    const out = homeTasks(
+      [
+        task({ id: "undated", projectId: "p", showUpDate: null }),
+        task({ id: "later", projectId: "p", showUpDate: "2099-01-01" }),
+      ],
+      [project("p")],
+      [],
+      TODAY,
+    );
+    expect(out.map((t) => t.id)).toEqual(["undated"]);
   });
 
   it("hides a task whose project is missing (deleted/not loaded)", () => {

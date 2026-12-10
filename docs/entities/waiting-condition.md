@@ -17,6 +17,9 @@ the Project out of the way and keeps the reason in view until you resolve it.
 - While one is open, a Project in play is Waiting, unless one of its Tasks has
   an arrived date.
 - Waiting outranks After.
+- While one is open, the Project's Tasks without a date stay off Home, even
+  when a dated Task makes the Project Active. Dated Tasks still reach Home on
+  their day.
 - The text is free prose. A condition does not point at a Task, a date, or a
   calendar event.
 
@@ -30,7 +33,8 @@ open condition, the section is absent.
 
 - Project: makes it Waiting. Deleting the Project deletes its conditions.
 - Task: completing a Project Task offers "Waiting for…" to add a condition to
-  that Project.
+  that Project. An open condition keeps the Project's Tasks without a date off
+  Home.
 - After: Waiting ranks above it.
 - Medicine: none.
 - Agents: list, add, resolve, and delete.

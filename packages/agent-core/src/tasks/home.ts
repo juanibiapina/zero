@@ -1,4 +1,5 @@
-import { projectDisplayStatus } from "../projects/derive";
+import { unresolvedProjectAfters } from "../projects/afters";
+import { unresolvedConditions } from "../projects/derive";
 import type { Project } from "../projects/types";
 import { compareByOrder } from "./order";
 import type { ProjectAttention, Task } from "../taskdo/types";
@@ -10,12 +11,16 @@ export function homeTasks(
   conditions: readonly ProjectAttention[],
   today: string,
 ): Task[] {
-  const onHome = new Set(
+  const inPlay = new Set(
+    projects.filter((project) => project.state === "in-play").map((project) => project.id),
+  );
+  const blocked = new Set(
     projects
-      .filter((project) => {
-        const status = projectDisplayStatus(project, tasks, today, conditions, projects);
-        return status === "active" || status === "next" || status === "waiting";
-      })
+      .filter(
+        (project) =>
+          unresolvedConditions(project, conditions).length > 0 ||
+          unresolvedProjectAfters(project.id, conditions, projects).length > 0,
+      )
       .map((project) => project.id),
   );
   return tasks
@@ -26,7 +31,8 @@ export function homeTasks(
       if (parent == null) return true;
       switch (parent.kind) {
         case "project":
-          return onHome.has(parent.projectId);
+          if (!inPlay.has(parent.projectId)) return false;
+          return task.showUpDate != null || !blocked.has(parent.projectId);
         case "medicine":
           return true;
         default:
