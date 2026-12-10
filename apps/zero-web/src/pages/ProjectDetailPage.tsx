@@ -544,11 +544,6 @@ function MenuItem({
   );
 }
 
-// The per-task date chip on a project row: shows the task's show-up date (or
-// "No date" when groomed) and opens the shared scheduler. Picking a date commits
-// the task to Home (an arrived date makes the project active); "No date" keeps it
-// grooming here. This is the replacement for the retired take-on/park star — the
-// date is the sole commitment gate. See docs/entities/task.md.
 function TaskDateChip({
   showUpDate,
   onPick,
@@ -592,12 +587,6 @@ function TaskDateChip({
   );
 }
 
-// The project's tasks, groomed in place: complete one with its circle, commit it
-// to Home by giving it a date with the date chip (or clear the date to keep
-// grooming it here), add a new one (undated by default — grooming is
-// collect-then-schedule, so a project-screen task is not surfaced on Home until
-// it has an arrived date). Reads this project's open tasks in the shared manual
-// order; the handle moves a task within this filtered list.
 function ProjectTasks({
   api,
   projectId,

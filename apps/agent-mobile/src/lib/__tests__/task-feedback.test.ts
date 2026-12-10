@@ -13,7 +13,7 @@ describe('task destination feedback', () => {
     toast.action?.onPress();
     expect(mockNavigate).toHaveBeenCalledWith('/browse/upcoming', { withAnchor: true });
   });
-  it('links an undated project task to its project, not Home', () => {
+  it('links an undated project task to its project', () => {
     showTaskDestination({ showUpDate: null, projectId: 'p' }, [{
       id: 'p', icon: '🎓', title: 'Diploma', description: null,
       state: 'in-play', createdAt: '2026-09-23T00:00:00Z',

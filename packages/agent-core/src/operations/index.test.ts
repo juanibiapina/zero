@@ -99,9 +99,9 @@ describe("todo operation catalog", () => {
     value(await run("tasks_complete", { id: "done" }));
 
     const ids = async (input: unknown) => value<{ tasks: Array<{ id: string }> }>(await run("tasks_list", input)).tasks.map((task) => task.id);
-    expect(await ids({ view: "home" })).toEqual(["loose-undated", "loose-today", "project-today"]);
+    expect(await ids({ view: "home" })).toEqual(["loose-undated", "loose-today", "project-today", "project-undated"]);
     expect(await ids({})).toEqual(["loose-undated", "loose-today", "loose-later", "project-today", "backlog-today", "project-undated", "monthly"]);
-    expect(await ids({ view: "home", parent: { kind: "project", projectId: "p" } })).toEqual(["project-today"]);
+    expect(await ids({ view: "home", parent: { kind: "project", projectId: "p" } })).toEqual(["project-today", "project-undated"]);
   });
 
   it("reports model conflicts by name", async () => {

@@ -10,8 +10,7 @@ attention it needs right now.
 
 A Project calculates its attention. You decide only whether it is in play, in
 the backlog, or done. The app works out the rest from its Tasks, its Waiting
-conditions, and its After relationships. This keeps Home trustworthy: work
-that does not need you now stays in its Project.
+conditions, and its After relationships.
 
 ## Rules
 
@@ -21,7 +20,7 @@ that does not need you now stays in its Project.
   2. Waiting: a Waiting condition is open, or a Task has a future date.
   3. After: another Project it follows is not Done yet.
   4. Next: anything else, including an empty Project.
-- A Task without a date does not make a Project Active. It is groomed work.
+- A Task without a date does not make a Project Active.
 - Dating a Task brings a Project forward without touching its After
   relationships. When that Task is done, After can return.
 - Projects have no dates. Dates belong to Tasks.

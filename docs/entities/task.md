@@ -15,10 +15,8 @@ explains why they cannot happen yet.
 
 ## Rules
 
-- The date is the commitment. A Project Task reaches Home only when it has a
-  date and that date arrived. Without a date, it is groomed: it waits on its
-  Project screen until you commit to it.
-- A loose Task without a date is always relevant and stays on Home.
+- A Task without a date is always on Home, loose or in a Project.
+- A Task in a Backlog or Done Project stays off Home, with or without a date.
 - A future date parks any Task in Upcoming. It returns to Home on its day.
 - A repeating Task stays one Task. Completing it moves it to the next date.
   "Every" counts from the planned date and can stay overdue to catch up. "Every!"
@@ -66,7 +64,7 @@ turns it into the schedule. Tapping the phrase keeps the words as plain text.
 - Priorities, subtasks, and labels. They went unused in Todoist.
 - A separate inbox. See Capture under Removed blocks in the
   [README](README.md).
-- A separate "take on" step. Giving a Task a date is the commitment.
+- A separate "take on" step.
 
 ## Ideas
 

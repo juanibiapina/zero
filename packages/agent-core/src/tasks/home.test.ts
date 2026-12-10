@@ -121,39 +121,16 @@ describe("homeTasks", () => {
     expect(out.map((t) => t.id)).toEqual(["t"]);
   });
 
-  it("hides an undated (groomed) project task even alongside a dated one", () => {
-    // The dated task makes the project active; the undated task is groomed and
-    // stays on the project screen only (the loose/project null-date asymmetry).
+  it("shows an undated project task like an undated loose task", () => {
     const out = homeTasks(
-      [
-        task({ id: "dated", projectId: "p", showUpDate: "2026-01-01" }),
-        task({ id: "groomed", projectId: "p", showUpDate: null }),
-      ],
-      [project("p")],
-      TODAY,
-    );
-    expect(out.map((t) => t.id)).toEqual(["dated"]);
-  });
-
-  it("shows an arrived Project Task because relationship states do not gate Home", () => {
-    const out = homeTasks(
-      [task({ id: "t", projectId: "p", showUpDate: "2026-01-01" })],
+      [task({ id: "t", projectId: "p", showUpDate: null })],
       [project("p")],
       TODAY,
     );
     expect(out.map((t) => t.id)).toEqual(["t"]);
   });
 
-  it("hides an undated groomed Project Task", () => {
-    const out = homeTasks(
-      [task({ id: "t", projectId: "p", showUpDate: null })],
-      [project("p")],
-      TODAY,
-    );
-    expect(out).toEqual([]);
-  });
-
-  it("hides a dated project task under a backlog or done project", () => {
+  it("hides dated and undated project tasks under a backlog or done project", () => {
     const projects = [
       project("backlog", "backlog"),
       project("done", "done"),
@@ -161,6 +138,7 @@ describe("homeTasks", () => {
     const out = homeTasks(
       [
         task({ id: "b", projectId: "backlog", showUpDate: "2026-01-01" }),
+        task({ id: "b-undated", projectId: "backlog", showUpDate: null }),
         task({ id: "d", projectId: "done", showUpDate: "2026-01-01" }),
         task({ id: "loose", projectId: null }),
       ],

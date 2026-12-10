@@ -253,7 +253,7 @@ describe("HomePage", () => {
     );
   });
 
-  it("files a dateless task to a project from the composer: off Home, with a toast", async () => {
+  it("files a dateless task to a project from the composer: on Home, with a toast", async () => {
     setApi([], [projectRow("p", { title: "Diploma", icon: "🎓" })]);
     render(<HomePage />, { wrapper: MemoryRouter });
 
@@ -268,7 +268,6 @@ describe("HomePage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add" }));
     });
 
-    // A dateless project task is groomed: it does NOT appear on Home.
     await waitFor(() =>
       expect(defaultToastController.getSnapshot()).toHaveLength(1),
     );
@@ -276,8 +275,8 @@ describe("HomePage", () => {
       "Filed to project",
     );
     expect(
-      screen.queryByRole("button", { name: 'Edit "write thesis"' }),
-    ).toBeNull();
+      await screen.findByRole("button", { name: 'Edit "write thesis"' }),
+    ).toBeInTheDocument();
   });
 
   it("searches both Task-assignment Project menus", async () => {

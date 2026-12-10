@@ -116,11 +116,11 @@ describe('HomeAppIconSync', () => {
         task('scheduled', { parent: projectParent('next'), showUpDate: '2026-09-14' }),
         task('complete', { completedAt: '2026-09-14T07:30:00.000Z' }),
         task('future', { showUpDate: '9999-12-31' }),
-        task('groomed', { parent: projectParent('next') }),
+        task('undated', { parent: projectParent('next') }),
         task('backlog', { parent: projectParent('backlog'), showUpDate: '2026-09-14' }),
       ],
     });
-    await expectIcon('TwoTasks');
+    await expectIcon('ThreeTasks');
   });
 
   it('follows adding, completing, and reopening tasks', async () => {
