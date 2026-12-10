@@ -89,11 +89,7 @@ export {
   projectStatusSections,
   type ProjectSection,
 } from "./projects/sections";
-export {
-  projectDisplayStatus,
-  unresolvedConditions,
-  waitingSince,
-} from "./projects/derive";
+export { projectDisplayStatus } from "./projects/derive";
 export {
   isManualWaitingCondition,
   isProjectAfter,
@@ -112,7 +108,6 @@ export {
   projectStatusContext,
   type ProjectStatusContext,
 } from "./projects/status-context";
-export { waitingLabel } from "./projects/waiting-label";
 
 // Manual Waiting and Project After share persistence, not product semantics.
 export type {
@@ -122,7 +117,6 @@ export type {
   WaitingCondition,
 } from "./taskdo/types";
 export {
-  ALL_PROJECT_DISPLAY_STATUSES,
   DEFAULT_ICON,
   MEDICINE_TASK_ICON,
   PROJECT_DISPLAY_STATUS_LABELS,

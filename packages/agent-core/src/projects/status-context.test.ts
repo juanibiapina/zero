@@ -59,6 +59,17 @@ describe("projectStatusContext", () => {
     });
   });
 
+  it("dates a Waiting Project from its oldest open condition", () => {
+    const source = project("source");
+    const conditions = [
+      { ...wait("2026-03-01T00:00:00.000Z"), id: "newer" },
+      { ...wait("2026-01-01T00:00:00.000Z"), id: "resolved", resolvedAt: "2026-01-02T00:00:00.000Z" },
+      { ...wait("2025-01-01T00:00:00.000Z"), id: "other", projectId: "other" },
+      { ...wait("2026-02-01T00:00:00.000Z"), id: "older" },
+    ];
+    expect(projectStatusContext(source, conditions, [source], NOW)?.sortKey).toBe("2026-02-01T00:00:00.000Z");
+  });
+
   it("leaves a sub-minute wait as an unprefixed 'just now'", () => {
     const source = project("source");
     expect(projectStatusContext(source, [wait("2026-05-31T23:59:30.000Z")], [source], NOW)?.label).toBe("just now");

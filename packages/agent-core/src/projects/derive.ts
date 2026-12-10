@@ -20,19 +20,6 @@ export function unresolvedConditions(
   );
 }
 
-export function waitingSince(
-  project: Project,
-  conditions: readonly ProjectAttention[] = [],
-): string | null {
-  const open = unresolvedConditions(project, conditions);
-  if (open.length === 0) return null;
-  let oldest = open[0].createdAt;
-  for (const condition of open) {
-    if (condition.createdAt < oldest) oldest = condition.createdAt;
-  }
-  return oldest;
-}
-
 export function projectDisplayStatus(
   project: Project,
   conditions: readonly ProjectAttention[],

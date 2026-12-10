@@ -16,14 +16,6 @@ export const PROJECT_DISPLAY_STATUS_LABELS: Record<
   done: "Done",
 };
 
-export const ALL_PROJECT_DISPLAY_STATUSES: ProjectDisplayStatus[] = [
-  "active",
-  "waiting",
-  "after",
-  "backlog",
-  "done",
-];
-
 export const DEFAULT_ICON = "📁";
 
 export const MEDICINE_TASK_ICON = "💊";

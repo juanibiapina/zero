@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  projectDisplayStatus,
-  unresolvedConditions,
-  waitingSince,
-} from "./derive";
+import { projectDisplayStatus } from "./derive";
 import type { Project, ProjectState } from "./types";
 import type {
   ManualWaitingCondition,
@@ -79,28 +75,5 @@ describe("projectDisplayStatus", () => {
     expect(projectDisplayStatus(project(), [waiting({ resolvedAt: "2026-06-01T00:00:00.000Z" })], [])).toBe("active");
     expect(projectDisplayStatus(project(), [after({ resolvedAt: "2026-06-01T00:00:00.000Z" })], [target])).toBe("active");
     expect(projectDisplayStatus(project(), [after()], [project("done", "target")])).toBe("active");
-  });
-});
-
-describe("waiting helpers", () => {
-  it("returns only this Project's unresolved manual conditions", () => {
-    const mine = waiting({ id: "mine" });
-    const resolved = waiting({ id: "resolved", resolvedAt: "2026-01-02" });
-    const other = waiting({ id: "other", projectId: "other" });
-    expect(
-      unresolvedConditions(project(), [mine, resolved, other, after()]).map(
-        (condition) => condition.id,
-      ),
-    ).toEqual(["mine"]);
-  });
-
-  it("uses the oldest unresolved manual condition as Waiting since", () => {
-    expect(
-      waitingSince(project(), [
-        waiting({ id: "new", createdAt: "2026-03-01T00:00:00.000Z" }),
-        waiting({ id: "old", createdAt: "2026-01-01T00:00:00.000Z" }),
-        after({ createdAt: "2025-01-01T00:00:00.000Z" }),
-      ]),
-    ).toBe("2026-01-01T00:00:00.000Z");
   });
 });

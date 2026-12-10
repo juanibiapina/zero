@@ -1,6 +1,6 @@
 import type { ProjectAttention } from "../taskdo/types";
 import { projectAfterContext } from "./afters";
-import { projectDisplayStatus, waitingSince } from "./derive";
+import { projectDisplayStatus, unresolvedConditions } from "./derive";
 import type { Project } from "./types";
 import { waitingLabel } from "./waiting-label";
 
@@ -28,7 +28,9 @@ export function projectStatusContext(
       : null;
   }
   if (status === "waiting") {
-    const since = waitingSince(project, conditions);
+    const since = unresolvedConditions(project, conditions)
+      .map((condition) => condition.createdAt)
+      .sort()[0];
     if (since == null) return null;
     const elapsed = waitingLabel(since, now);
     const label = elapsed === "just now" ? elapsed : `for ${elapsed}`;

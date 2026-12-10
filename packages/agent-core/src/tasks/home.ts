@@ -20,11 +20,13 @@ export function homeTasks(
       const parent = task.parent;
       if (parent == null) return true;
       switch (parent.kind) {
-        case "project": {
-          const projectStatus = status.get(parent.projectId);
-          if (projectStatus == null || projectStatus === "backlog" || projectStatus === "done") return false;
-          return task.showUpDate != null || projectStatus === "active";
-        }
+        case "project":
+          switch (status.get(parent.projectId)) {
+            case "active": return true;
+            case "waiting":
+            case "after": return task.showUpDate != null;
+            default: return false;
+          }
         case "medicine":
           return true;
         default:

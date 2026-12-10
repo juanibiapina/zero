@@ -135,7 +135,6 @@ describe("homeTasks", () => {
   });
 
   it("hides a future-dated project task (it belongs to Upcoming)", () => {
-    // A project task needs an arrived date; a future date parks it in Upcoming.
     const out = homeTasks(
       [task({ id: "t", projectId: "p", showUpDate: "2099-01-01" })],
       [project("p")],
@@ -145,7 +144,7 @@ describe("homeTasks", () => {
     expect(out).toEqual([]);
   });
 
-  it("shows a project task whose arrived date makes its project active", () => {
+  it("shows a project task whose date has arrived", () => {
     const out = homeTasks(
       [task({ id: "t", projectId: "p", showUpDate: "2026-01-01" })],
       [project("p")],
