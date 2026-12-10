@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@clerk/backend": "^3.34.0",
+    "@clerk/backend": "^3.36.0",
     "@clerk/hono": "^0.1.110",
     "@clerk/mcp-tools": "^0.9.0",
     "@hono/zod-openapi": "^1.6.3",
@@ -24,7 +24,7 @@
     "@zeroapps/typesafe": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
     "hono": "^4.13.23",
-    "mermaid": "^12.4.0",
+    "mermaid": "^12.4.1",
     "tinybase": "10.1.0",
     "zod": "^4.6.7"
   },
@@ -36,7 +36,7 @@
     "@zero/typescript-config": "workspace:*",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
-    "vite": "8.4.0",
+    "vite": "8.4.1",
     "vitest": "^5.1.2",
     "wrangler": "^4.168.0"
   }
