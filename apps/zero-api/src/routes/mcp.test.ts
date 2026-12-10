@@ -33,7 +33,23 @@ describe("todo MCP server", () => {
     });
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate"))
-      .toBe("Bearer resource_metadata=http://localhost/.well-known/oauth-protected-resource/mcp");
+      .toBe('Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"');
+  });
+
+  it("names the MCP endpoint as the resource, the audience tokens must carry", async () => {
+    // Clerk reads the key through Hono's env(), which is process.env under Node.
+    vi.stubEnv("CLERK_PUBLISHABLE_KEY", `pk_test_${btoa("clerk.example.com$")}`);
+    const app = new Hono<{ Bindings: Env }>().route("/", createMcpRoutes());
+
+    for (const path of ["/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource"]) {
+      const response = await app.fetch(new Request(`https://zero.example.com${path}`), { ENVIRONMENT: "test" });
+      expect(await response.json()).toMatchObject({
+        resource: "https://zero.example.com/mcp",
+        authorization_servers: ["https://clerk.example.com"],
+        scopes_supported: ["profile", "email"],
+      });
+    }
+    vi.unstubAllEnvs();
   });
 
   it("lists one tool per catalog operation with its safety hints", async () => {

@@ -1,14 +1,14 @@
 import {
-  authServerMetadataHandlerClerk,
+  authorizationServerMetadataHandler,
   mcpAuth,
-  protectedResourceHandlerClerk,
+  protectedResourceMetadataHandler,
   streamableHttpHandler,
 } from "@clerk/mcp-tools/hono";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { todoOperations, type OperationOutcome } from "@zero/agent-core/operations";
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 
-import { clerkClient } from "../clerk";
 import { log } from "../log";
 import { getTaskDO } from "../TaskDO/stub";
 import { userToday, type ResolveToday } from "../today";
@@ -54,32 +54,66 @@ function createTodoMcpServer(env: Env, userId: string, resolveToday: ResolveToda
   return server;
 }
 
-const testAuth = mcpAuth(async (token) => ({ token, clientId: "test", scopes: [], extra: { userId: token } }));
+// The MCP endpoint on the origin the request came to. Clerk checks that an
+// access token's audience is this URL, so clients must request their token
+// for it, as the protected resource metadata tells them to.
+const resourceUrlOf = (c: Context) => new URL("/mcp", c.req.url).href;
 
-const oauthAuth = mcpAuth(async (token, c) => {
-  const env = c.env as Env;
-  const state = await clerkClient(env).authenticateRequest(c.req.raw, { acceptsToken: "oauth_token" });
-  const auth = state.toAuth();
-  if (!auth?.isAuthenticated || auth.tokenType !== "oauth_token" || !auth.userId) return undefined;
-  return { token, clientId: auth.clientId, scopes: auth.scopes, extra: { userId: auth.userId } };
-});
+// The Clerk handlers take their resource URL when they are built, so build
+// one per origin and reuse it.
+function perResource<T>(build: (resourceUrl: string) => T) {
+  const built = new Map<string, T>();
+  return (c: Context) => {
+    const resourceUrl = resourceUrlOf(c);
+    let handler = built.get(resourceUrl);
+    if (!handler) {
+      handler = build(resourceUrl);
+      built.set(resourceUrl, handler);
+    }
+    return handler;
+  };
+}
+
+// Every MCP request needs a token: Zero's MCP server has nothing public.
+const discoverable = false;
+const TEST_TOKEN_LIFETIME_SECONDS = 3600;
+
+const testAuth = perResource((resourceUrl) => mcpAuth({
+  resourceUrl,
+  discoverable,
+  verifyToken: async (token) => ({
+    token,
+    clientId: "test",
+    scopes: [],
+    expiresAt: Math.floor(Date.now() / 1000) + TEST_TOKEN_LIFETIME_SECONDS,
+    extra: { userId: token },
+  }),
+}));
+
+const clerkAuth = perResource((resourceUrl) => mcpAuth({ resourceUrl, discoverable }));
 
 const authenticate: MiddlewareHandler<{ Bindings: Env }> = async (c, next) =>
-  c.env.ENVIRONMENT === "test" ? testAuth(c, next) : oauthAuth(c, next);
+  (c.env.ENVIRONMENT === "test" ? testAuth(c) : clerkAuth(c))(c, next);
+
+const resourceMetadata = perResource((resourceUrl) =>
+  protectedResourceMetadataHandler({ resourceUrl, properties: { scopes_supported: ["profile", "email"] } }));
 
 export const createMcpRoutes = ({ resolveToday = userToday }: { resolveToday?: ResolveToday } = {}) => {
   const router = new Hono<{ Bindings: Env }>();
-  const resourceMetadata = protectedResourceHandlerClerk({ scopes_supported: ["profile", "email"] });
+  const serveResourceMetadata = (c: Context) => resourceMetadata(c)(c);
 
-  router.get("/.well-known/oauth-protected-resource/mcp", resourceMetadata);
-  router.get("/.well-known/oauth-protected-resource", resourceMetadata);
-  router.get("/.well-known/oauth-authorization-server", authServerMetadataHandlerClerk);
+  router.get("/.well-known/oauth-protected-resource/mcp", serveResourceMetadata);
+  router.get("/.well-known/oauth-protected-resource", serveResourceMetadata);
+  router.get("/.well-known/oauth-authorization-server", authorizationServerMetadataHandler());
 
   router.on(["GET", "DELETE"], "/mcp", (c) => c.json({ error: "Method not allowed" }, 405, { Allow: "POST" }));
   router.post("/mcp", authenticate, (c) => {
-    const userId = c.get("mcpAuth").extra?.userId;
+    const userId = c.get("mcpAuth")?.extra?.userId;
     if (typeof userId !== "string" || !userId) return c.json({ error: "Unauthorized" }, 401);
-    return streamableHttpHandler(() => createTodoMcpServer(c.env, userId, resolveToday))(c);
+    return streamableHttpHandler(
+      () => createTodoMcpServer(c.env, userId, resolveToday),
+      WebStandardStreamableHTTPServerTransport,
+    )(c);
   });
 
   return router;
