@@ -206,7 +206,7 @@ export const todoOperations: readonly TodoOperation[] = [
     run: (ctx, input) => {
       const projection = todo(ctx).project({ taskOrder: "manual" });
       const { parent, view } = input;
-      const tasks = view === "home" ? homeTasks(projection.tasks, projection.projects, ctx.today) : projection.tasks;
+      const tasks = view === "home" ? homeTasks(projection.tasks, projection.projects, projection.conditions, ctx.today) : projection.tasks;
       return read({ today: ctx.today, tasks: parent ? tasks.filter((task) => hasParent(task, parent)) : tasks });
     },
   }),

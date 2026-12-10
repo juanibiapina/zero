@@ -1,14 +1,21 @@
+import { unresolvedProjectAfters } from "../projects/afters";
 import type { Project } from "../projects/types";
 import { compareByOrder } from "./order";
-import type { Task } from "../taskdo/types";
+import type { ProjectAttention, Task } from "../taskdo/types";
 import { unreachableParent } from "./parent";
 
 export function homeTasks(
   tasks: readonly Task[],
   projects: readonly Project[],
+  conditions: readonly ProjectAttention[],
   today: string,
 ): Task[] {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
+  const following = new Set(
+    projects
+      .filter((project) => unresolvedProjectAfters(project.id, conditions, projects).length > 0)
+      .map((project) => project.id),
+  );
   return tasks
     .filter((task) => task.completedAt == null)
     .filter((task) => task.showUpDate == null || task.showUpDate <= today)
@@ -17,7 +24,8 @@ export function homeTasks(
       if (parent == null) return true;
       switch (parent.kind) {
         case "project":
-          return projectsById.get(parent.projectId)?.state === "in-play";
+          if (projectsById.get(parent.projectId)?.state !== "in-play") return false;
+          return task.showUpDate != null || !following.has(parent.projectId);
         case "medicine":
           return true;
         default:

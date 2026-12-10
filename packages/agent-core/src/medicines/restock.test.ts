@@ -63,7 +63,7 @@ describe("Medicine supply", () => {
     expect(model.get("m")?.supply?.pillsLeft).toBe(28);
     expect(restockTasks()).toMatchObject([{ text: "Buy Ibuprofen", showUpDate: null,
       parent: { kind: "medicine", medicineId: "m", role: "restock" } }]);
-    expect(homeTasks(todo.project().tasks, [], "2026-10-16").map((task) => task.text)).toEqual(["Buy Ibuprofen"]);
+    expect(homeTasks(todo.project().tasks, [], [], "2026-10-16").map((task) => task.text)).toEqual(["Buy Ibuprofen"]);
     takeOn("2026-10-17");
     expect(restockTasks()).toHaveLength(1);
   });

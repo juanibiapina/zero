@@ -29,7 +29,7 @@ function Home({ replica }: { replica: TaskdoReplica }) {
   const { data: projects = [], isLoading: projectsLoading } = useLiveQuery((q) => q.from({ p: replica.projects.collection }));
   const { data: conditions = [], isLoading: conditionsLoading } = useLiveQuery((q) => q.from({ w: replica.waits.collection }));
   const today = useLocalDay();
-  const list = homeTasks(tasks, projects, today);
+  const list = homeTasks(tasks, projects, conditions, today);
   const detail = useTaskEditor({ replica, projects, tasks, conditions, onError: setError });
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const onDragEnd = useCallback((event: DragEndEvent) => {

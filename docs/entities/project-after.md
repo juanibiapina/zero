@@ -20,8 +20,9 @@ same.
   Project, or in a circle.
 - Active and Waiting outrank After. Dating a Task brings the Project forward
   and leaves After in place.
-- After never moves a Task date and never hides a Task with an arrived date
-  from Home.
+- After keeps the Project's Tasks without a date off Home, even while the
+  Project is Active or Waiting. It never moves a Task date and never hides a
+  Task with an arrived date.
 
 ## How it looks
 
@@ -34,7 +35,7 @@ list has an After group, collapsed by default.
 - Project: completing the other Project resolves the After. Undo restores it.
   Deleting either Project removes the relationship.
 - Waiting: ranks below it.
-- Task: none.
+- Task: keeps the Project's Tasks without a date off Home.
 - Medicine: none.
 - Agents: list, add, and delete.
 

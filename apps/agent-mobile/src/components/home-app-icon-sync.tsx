@@ -19,7 +19,7 @@ export function HomeAppIconSync() {
 }
 
 function HydratedHomeAppIconSync({ replica }: { replica: TaskdoReplica }) {
-  const { tasks: tasksApi, projects: projectsApi } = replica;
+  const { tasks: tasksApi, projects: projectsApi, waits: waitsApi } = replica;
   const { data: tasks, isLoading: tasksLoading } = useLiveQuery((q) =>
     q
       .from({ task: tasksApi.collection })
@@ -28,11 +28,14 @@ function HydratedHomeAppIconSync({ replica }: { replica: TaskdoReplica }) {
   const { data: projects, isLoading: projectsLoading } = useLiveQuery((q) =>
     q.from({ project: projectsApi.collection }),
   );
+  const { data: conditions, isLoading: conditionsLoading } = useLiveQuery((q) =>
+    q.from({ condition: waitsApi.collection }),
+  );
   const today = useLocalDay();
 
-  const hydrated = !tasksLoading && !projectsLoading;
+  const hydrated = !tasksLoading && !projectsLoading && !conditionsLoading;
   const icon = hydrated
-    ? iconForTaskCount(homeTasks(tasks ?? [], projects ?? [], today).length)
+    ? iconForTaskCount(homeTasks(tasks ?? [], projects ?? [], conditions ?? [], today).length)
     : undefined;
 
   useEffect(() => {

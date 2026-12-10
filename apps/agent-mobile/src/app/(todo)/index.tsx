@@ -169,8 +169,8 @@ function Home({ replica }: { replica: TaskdoReplica }) {
   // sort key. The server returns all open tasks; this pass drops future-dated
   // ones (they belong to Upcoming) and unavailable project tasks.
   const list = useMemo(
-    () => homeTasks(tasks ?? [], projects ?? [], today),
-    [tasks, projects, today],
+    () => homeTasks(tasks ?? [], projects ?? [], conditions ?? [], today),
+    [tasks, projects, conditions, today],
   );
 
   // Do not flash the clear state while the local snapshot hydrates. Every

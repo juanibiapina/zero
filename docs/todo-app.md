@@ -24,8 +24,8 @@ and how it behaves next to every other block. See
 
 ### Current work must remain trustworthy
 
-Home contains work that deserves attention now. A future date, or a Project in
-the Backlog, keeps work off it. Your lifecycle choices stay separate from the attention the app
+Home contains work that deserves attention now. A future date, a Project in the
+Backlog, or a Project After another keeps work off it. Your lifecycle choices stay separate from the attention the app
 calculates, and completing something saves at once.
 
 ### Local state is user data
