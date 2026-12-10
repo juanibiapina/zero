@@ -25,7 +25,7 @@ and how it behaves next to every other block. See
 ### Current work must remain trustworthy
 
 Home contains work that deserves attention now. A future date, a Project in the
-Backlog, or a blocked Project keeps work off it. Your lifecycle choices stay
+Backlog, or a Project that is Waiting or After keeps undated work off it. Your lifecycle choices stay
 separate from the attention the app calculates, and completing something saves
 at once.
 

@@ -210,7 +210,7 @@ describe('ProjectsScreen', () => {
         project('later', 'Write a book', { state: 'backlog' }),
       ],
     });
-    await waitFor(() => expect(screen.getByLabelText('Next, 1')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText('Active, 1')).toBeTruthy());
     expect(screen.getByLabelText('Backlog, 1')).toBeTruthy();
   });
 

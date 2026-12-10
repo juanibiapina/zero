@@ -539,7 +539,6 @@ export function useQuickAdd({
         title="Project"
         open={overlay === 'project'}
         projects={projects}
-        openTasks={openTasks}
         conditions={conditions}
         selectedProjectId={addProjectId}
         onPick={(id) => {
@@ -553,7 +552,6 @@ export function useQuickAdd({
         open={overlay === 'after'}
         title="After project"
         projects={projects}
-        openTasks={openTasks}
         conditions={conditions}
         afterSourceProjectId={contextProjectId}
         selectedProjectId={null}

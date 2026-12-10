@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-10: Remove the Next group from Projects. A project is Active unless it is waiting on something or comes after another project, and dating a task no longer changes a project's status.
+
 - 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is waiting on something or comes after another project. To do one task of such a project now, give it today's date.
 
 - 2026-11-17: Let agents connected to Zero, such as pi, see just the tasks on your Home today, so they no longer tell you a task is due when it is still scheduled for a later day.

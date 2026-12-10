@@ -1,4 +1,3 @@
-import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import { useRouter } from 'expo-router';
 import {
@@ -14,7 +13,6 @@ import { ProjectListRow } from '@/components/project-list-row';
 import { useQuickAdd } from '@/components/quick-add-composer';
 import { ScreenHeader } from '@/components/screen-header';
 import { Text } from '@/components/ui/text';
-import { useLocalDay } from '@/lib/local-day';
 import { useProjectSectionFolds } from '@/lib/project-section-folds';
 import { useTodoReplica } from '@/lib/todo-replica-hook';
 import { useDelayed, usePullRefresh } from '@/lib/screen-hooks';
@@ -48,27 +46,23 @@ export default function ProjectsScreen() {
 }
 
 function Projects({ replica }: { replica: TaskdoReplica }) {
-  const { projects: api, tasks: tasksApi, waits: waitsApi } = replica;
+  const { projects: api, waits: waitsApi } = replica;
   const router = useRouter();
   const { data: projects, isLoading } = useLiveQuery((q) =>
     q.from({ p: api.collection }).orderBy(({ p }) => p.createdAt, 'asc'));
-  const { data: openTasks } = useLiveQuery((q) =>
-    q.from({ t: tasksApi.collection }).where(({ t }) => isNull(t.completedAt)));
   const { data: conditions } = useLiveQuery((q) => q.from({ w: waitsApi.collection }));
   const list = useMemo(() => projects ?? [], [projects]);
-  const tasks = useMemo(() => openTasks ?? [], [openTasks]);
   const conds = useMemo(() => conditions ?? [], [conditions]);
   const [writeError, setWriteError] = useState<string | null>(null);
   const { folds: collapseOverride, toggle: onToggle } = useProjectSectionFolds();
   const accent = useColor('--color-accent');
   const { refreshing, onRefresh } = usePullRefresh(replica.refresh);
-  const today = useLocalDay();
   const grouped = useMemo(() => projectStatusSections({
-    projects: list, tasks, conditions: conds, today, collapseOverride,
-  }), [list, tasks, conds, today, collapseOverride]);
+    projects: list, conditions: conds, collapseOverride,
+  }), [list, conds, collapseOverride]);
   const view = listView({ count: grouped.length, isLoading });
   const showLoadingText = useDelayed(view === 'loading', LOADING_TEXT_DELAY_MS);
-  const labelOf = useCallback((p: Project) => projectStatusContext(p, tasks, conds, list, today)?.rowLabel ?? null, [tasks, conds, list, today]);
+  const labelOf = useCallback((p: Project) => projectStatusContext(p, conds, list)?.rowLabel ?? null, [conds, list]);
   const sections = useMemo(() => grouped.map((s) => ({
     status: s.status, count: s.count, data: s.collapsed ? [] : s.projects, collapsed: s.collapsed,
   })), [grouped]);

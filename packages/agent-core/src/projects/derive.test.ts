@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { projectParent } from "../tasks/parent";
 
 import {
   projectDisplayStatus,
   unresolvedConditions,
   waitingSince,
-  waitingUntil,
 } from "./derive";
 import type { Project, ProjectState } from "./types";
-import type { Task } from "../taskdo/types";
 import type {
   ManualWaitingCondition,
   ProjectAfter,
 } from "../taskdo/types";
-
-const TODAY = "2026-06-01";
 
 function waiting(
   over: Partial<ManualWaitingCondition> = {},
@@ -58,142 +53,36 @@ function project(
   };
 }
 
-function task(over: Partial<Task> & { projectId?: string } = {}): Task {
-  return {
-    id: over.id ?? "t",
-    text: over.text ?? "t",
-    showUpDate:
-      over.showUpDate !== undefined ? over.showUpDate : "2026-01-01",
-    recurrence: over.recurrence ?? null,
-    recurrenceDate: over.recurrenceDate ?? null,
-    createdAt: over.createdAt ?? "2026-01-01T00:00:00.000Z",
-    completedAt: over.completedAt ?? null,
-    parent: over.parent !== undefined ? over.parent : projectParent(over.projectId ?? "p"),
-    recordingId: over.recordingId ?? null,
-    sortKey: over.sortKey ?? null,
-  };
-}
-
 describe("projectDisplayStatus", () => {
+  const target = project("in-play", "target");
+
   it("returns persisted Backlog and Done before calculated attention", () => {
     const conditions = [waiting(), after()];
-    const tasks = [task()];
-    expect(
-      projectDisplayStatus(project("backlog"), tasks, TODAY, conditions, [
-        project("in-play", "target"),
-      ]),
-    ).toBe("backlog");
-    expect(
-      projectDisplayStatus(project("done"), tasks, TODAY, conditions, [
-        project("in-play", "target"),
-      ]),
-    ).toBe("done");
+    expect(projectDisplayStatus(project("backlog"), conditions, [target])).toBe("backlog");
+    expect(projectDisplayStatus(project("done"), conditions, [target])).toBe("done");
   });
 
-  it("calculates Next for an empty or undated In-play Project", () => {
-    expect(projectDisplayStatus(project(), [], TODAY)).toBe("next");
-    expect(
-      projectDisplayStatus(project(), [task({ showUpDate: null })], TODAY),
-    ).toBe("next");
+  it("calculates Active for an In-play Project with nothing blocking it", () => {
+    expect(projectDisplayStatus(project(), [], [])).toBe("active");
   });
 
-  it("calculates Active from an arrived open Task", () => {
-    expect(projectDisplayStatus(project(), [task()], TODAY)).toBe("active");
+  it("calculates Waiting while a condition is open, ahead of After", () => {
+    expect(projectDisplayStatus(project(), [waiting()], [])).toBe("waiting");
+    expect(projectDisplayStatus(project(), [waiting(), after()], [target])).toBe("waiting");
   });
 
-  it("lets arrived work override both manual Waiting and After", () => {
-    expect(
-      projectDisplayStatus(
-        project(),
-        [task()],
-        TODAY,
-        [waiting(), after()],
-        [project("in-play", "target")],
-      ),
-    ).toBe("active");
+  it("calculates After while a Project it follows is not Done", () => {
+    expect(projectDisplayStatus(project(), [after()], [target])).toBe("after");
   });
 
-  it("lets manual Waiting override After", () => {
-    expect(
-      projectDisplayStatus(project(), [], TODAY, [waiting(), after()], [
-        project("in-play", "target"),
-      ]),
-    ).toBe("waiting");
-  });
-
-  it("lets a future Task override After with Waiting", () => {
-    expect(
-      projectDisplayStatus(
-        project(),
-        [task({ showUpDate: "2026-07-01" })],
-        TODAY,
-        [after()],
-        [project("in-play", "target")],
-      ),
-    ).toBe("waiting");
-  });
-
-  it("calculates After only when no dated work or manual wait needs attention", () => {
-    expect(
-      projectDisplayStatus(project(), [], TODAY, [after()], [
-        project("in-play", "target"),
-      ]),
-    ).toBe("after");
-  });
-
-  it("leaves After after the final relationship settles or its target is Done", () => {
-    expect(
-      projectDisplayStatus(
-        project(),
-        [],
-        TODAY,
-        [after({ resolvedAt: "2026-06-01T00:00:00.000Z" })],
-        [project("in-play", "target")],
-      ),
-    ).toBe("next");
-    expect(
-      projectDisplayStatus(project(), [], TODAY, [after()], [
-        project("done", "target"),
-      ]),
-    ).toBe("next");
-  });
-
-  it("returns to Waiting after the arrived Task completes", () => {
-    expect(
-      projectDisplayStatus(
-        project(),
-        [task({ completedAt: "2026-06-01T00:00:00.000Z" })],
-        TODAY,
-        [waiting()],
-      ),
-    ).toBe("waiting");
-  });
-
-  it("does not count Medicine Tasks toward a Project", () => {
-    const pills = task({ parent: { kind: "medicine", medicineId: "m", role: "restock" } });
-    expect(projectDisplayStatus(project(), [pills], TODAY)).toBe("next");
+  it("returns to Active once every blocker resolves", () => {
+    expect(projectDisplayStatus(project(), [waiting({ resolvedAt: "2026-06-01T00:00:00.000Z" })], [])).toBe("active");
+    expect(projectDisplayStatus(project(), [after({ resolvedAt: "2026-06-01T00:00:00.000Z" })], [target])).toBe("active");
+    expect(projectDisplayStatus(project(), [after()], [project("done", "target")])).toBe("active");
   });
 });
 
 describe("waiting helpers", () => {
-  it("returns the soonest future open Task day", () => {
-    expect(
-      waitingUntil(
-        project(),
-        [
-          task({ id: "a", showUpDate: "2026-09-01" }),
-          task({ id: "b", showUpDate: "2026-07-15" }),
-          task({
-            id: "c",
-            showUpDate: "2026-07-01",
-            completedAt: "2026-06-01",
-          }),
-        ],
-        TODAY,
-      ),
-    ).toBe("2026-07-15");
-  });
-
   it("returns only this Project's unresolved manual conditions", () => {
     const mine = waiting({ id: "mine" });
     const resolved = waiting({ id: "resolved", resolvedAt: "2026-01-02" });

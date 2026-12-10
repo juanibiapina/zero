@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { scheduleLabel, type Project, type Task, type TaskDraftView, type WaitingCondition } from "@zero/agent-core";
+import { scheduleLabel, type Project, type TaskDraftView, type WaitingCondition } from "@zero/agent-core";
 import type { TextRange } from "@zeroapps/recurrence";
 import { ScheduleHighlightInput } from "@/components/ScheduleHighlightInput";
 import { Button } from "@/components/ui/button";
@@ -66,9 +66,8 @@ export function TaskDateField({ date, label, onPick, onOpen, onStopRecurrence, o
   );
 }
 
-export function TaskProjectField({ projects, tasks, conditions, projectId, loading = false, onClear, onPick, onOpen, compact = false }: {
+export function TaskProjectField({ projects, conditions, projectId, loading = false, onClear, onPick, onOpen, compact = false }: {
   projects: Project[];
-  tasks: Task[];
   conditions: WaitingCondition[];
   projectId: string | null;
   loading?: boolean;
@@ -77,7 +76,6 @@ export function TaskProjectField({ projects, tasks, conditions, projectId, loadi
   onOpen?: () => void;
   compact?: boolean;
 }) {
-  const today = useLocalDay();
   const [open, setOpen] = useState(false);
   const current = projects.find((project) => project.id === projectId);
   return (
@@ -90,7 +88,7 @@ export function TaskProjectField({ projects, tasks, conditions, projectId, loadi
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-1">
-          <ProjectOptionList projects={projects} tasks={tasks} conditions={conditions} today={today} selectedProjectId={projectId} showNoProject onPick={(id) => { onPick(id); setOpen(false); }} />
+          <ProjectOptionList projects={projects} conditions={conditions} selectedProjectId={projectId} showNoProject onPick={(id) => { onPick(id); setOpen(false); }} />
         </PopoverContent>
       </Popover>
       {current && onClear ? <Button type="button" variant="ghost" size="icon" aria-label="Clear project" className={compact ? "size-8" : undefined} onClick={onClear}>

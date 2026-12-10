@@ -175,11 +175,11 @@ function waitForAnswer(ctx: OperationContext, id: string, timeoutSeconds: number
 const todo = (ctx: OperationContext) => new TodoModel({ store: ctx.store, now: ctx.now });
 const medicines = (ctx: OperationContext) => new MedicineModel(ctx.store, ctx.now);
 
-function withAttention(projects: Project[], model: TodoModel, today: string) {
+function withAttention(projects: Project[], model: TodoModel) {
   const projection = model.project();
   return projects.map((project) => ({
     ...project,
-    attention: projectDisplayStatus(project, projection.tasks, today, projection.conditions, projection.projects),
+    attention: projectDisplayStatus(project, projection.conditions, projection.projects),
   }));
 }
 
@@ -294,15 +294,15 @@ export const todoOperations: readonly TodoOperation[] = [
     title: "List Projects",
     description:
       "List Projects. A Project is an outcome holding Tasks, Waiting conditions, and Afters. state is the user's lifecycle choice " +
-      "(in-play, backlog, done). attention is calculated: active (has current Tasks), next (ready for a next Task), waiting " +
-      "(unresolved Waiting condition or only future-dated Tasks), after (waiting for another Project to finish), backlog, done.",
+      "(in-play, backlog, done). attention is calculated: waiting (an unresolved Waiting condition), after (follows a Project " +
+      "that is not done), active (in play and neither: its Tasks are on Home), backlog, done. Task dates do not change attention.",
     kind: "read",
     input: z.object({ includeDone: z.boolean().optional().describe("Also list done Projects") }),
     run: (ctx, input) => {
       const model = todo(ctx);
       const all = model.project().projects;
       const projects = input.includeDone ? all : all.filter((project) => project.state !== "done");
-      return read({ today: ctx.today, projects: withAttention(projects, model, ctx.today) });
+      return read({ today: ctx.today, projects: withAttention(projects, model) });
     },
   }),
   define({

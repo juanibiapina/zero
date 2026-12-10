@@ -16,13 +16,10 @@ conditions, and its After relationships.
 
 - Your choice outranks the calculation. Backlog and Done always win.
 - For a Project in play, the first match decides its status:
-  1. Active: a Task has a date that arrived.
-  2. Waiting: a Waiting condition is open, or a Task has a future date.
-  3. After: another Project it follows is not Done yet.
-  4. Next: anything else, including an empty Project.
-- A Project in play is blocked while a Waiting condition is open or a Project
-  it follows is not Done, even when its status is Active. [Task](task.md) says
-  what that means for Home.
+  1. Waiting: a Waiting condition is open.
+  2. After: a Project it follows is not Done yet.
+  3. Active: anything else, including an empty Project.
+- Task dates never change a Project's status.
 - Projects have no dates. Dates belong to Tasks.
 - Completing a Project happens at once and can be undone.
 
@@ -32,7 +29,7 @@ Each Project has one emoji icon and a title, such as 🏠 Buy a house. While you
 type a title, Zero suggests icons. A status pill explains the current
 attention, for example "After · 🏠 Buy a house".
 
-The Projects list groups Projects in this order: Active, Next, Waiting, After,
+The Projects list groups Projects in this order: Active, Waiting, After,
 Backlog. Empty groups are absent. After and Backlog start collapsed. Every
 Project picker uses the same groups, all open.
 
@@ -49,7 +46,7 @@ Tasks. Waiting and After appear only when they have something in them.
   Deleting it removes the relationship and warns which Projects can change
   group.
 - Medicine: none.
-- Home: when Home has no Tasks, it shows the Next and Waiting Projects.
+- Home: its Tasks reach Home as [Task](task.md) describes.
 - Agents: list, add, edit, change state, and delete.
 
 ## Left out on purpose

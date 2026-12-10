@@ -24,8 +24,8 @@ that does not need attention yet.
 ## Positioning
 
 The app distinguishes manual lifecycle decisions from calculated attention:
-Backlog and Done are explicit Project state, while Active, Next, Waiting, and
-After follow from work and relationships. Each entity is a block with
+Backlog and Done are explicit Project state, while Active, Waiting, and After
+follow from Waiting conditions and After relationships. Each entity is a block with
 deliberate interactions; see `docs/entities/README.md`.
 
 ## Operating Context
@@ -79,7 +79,7 @@ Waiting and After.
 
 1. Manual lifecycle decisions outrank calculated attention state.
 2. Home shows current work: dated work arrives on its day, and undated work
-   stays in its Project while the Project is blocked.
+   stays in its Project while the Project is Waiting or After.
 3. The system must distinguish conditions the user reviews from triggers the
    system can observe.
 4. Completion writes immediately; transient UI never owns or delays the action.

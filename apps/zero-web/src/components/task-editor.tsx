@@ -92,7 +92,7 @@ export function useTaskEditor({ replica, projects, tasks, conditions, currentPro
                 undoableAction({ message: "Completed forever", act: () => replica.tasks.completeForever(task.id), undo: () => replica.tasks.reopen(task), onError: fail });
               } : undefined,
             }}
-            projectField={selectedMedicine ? undefined : { projects, tasks, conditions, projectId: taskProjectId(selected), onPick: move, onOpen: commitDraft }}
+            projectField={selectedMedicine ? undefined : { projects, conditions, projectId: taskProjectId(selected), onPick: move, onOpen: commitDraft }}
           >
             {selectedMedicine ? <Button type="button" variant="outline" aria-label={`Open medicine ${selectedMedicine.name}`} onClick={() => { if (commitDraft()) { setSelectedId(null); void navigate(`/medicines/${selectedMedicine.id}`); } }}><span aria-hidden>{MEDICINE_TASK_ICON}</span>For {selectedMedicine.name}</Button> : null}
             {selectedProject && selectedProject.id !== currentProjectId ? <Button type="button" variant="ghost" aria-label={`Open project ${selectedProject.title}`} onClick={() => { if (commitDraft()) { setSelectedId(null); void navigate(`/projects/${selectedProject.id}`); } }}>Open project</Button> : null}

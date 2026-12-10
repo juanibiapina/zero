@@ -39,7 +39,7 @@ const ProjectSchema = z.object({
   icon: z.string(),
   description: z.string().nullable(),
   state: ProjectState,
-  attention: z.enum(["active", "next", "waiting", "after", "backlog", "done"]).optional(),
+  attention: z.enum(["active", "waiting", "after", "backlog", "done"]).optional(),
   createdAt: z.string(),
 }).loose();
 

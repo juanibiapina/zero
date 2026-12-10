@@ -374,14 +374,8 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
     );
   }
 
-  const displayStatus = projectDisplayStatus(project, tasks, today, conds, list);
-  const statusContext = projectStatusContext(
-    project,
-    tasks,
-    conds,
-    list,
-    today,
-  )?.label;
+  const displayStatus = projectDisplayStatus(project, conds, list);
+  const statusContext = projectStatusContext(project, conds, list)?.label;
   const statusLabel = `${PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}${
     statusContext ? ` · ${statusContext}` : ''
   }`;

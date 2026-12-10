@@ -10,7 +10,6 @@ export const PROJECT_DISPLAY_STATUS_LABELS: Record<
   string
 > = {
   active: "Active",
-  next: "Next",
   waiting: "Waiting",
   after: "After",
   backlog: "Backlog",
@@ -19,7 +18,6 @@ export const PROJECT_DISPLAY_STATUS_LABELS: Record<
 
 export const ALL_PROJECT_DISPLAY_STATUSES: ProjectDisplayStatus[] = [
   "active",
-  "next",
   "waiting",
   "after",
   "backlog",

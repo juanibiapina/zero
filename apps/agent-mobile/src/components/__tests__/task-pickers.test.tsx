@@ -1,16 +1,15 @@
-import { projectParent } from '@zero/agent-core';
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ProjectPickerSheet, ScheduleSheet } from '../task-detail';
 
-const emptyAttention = { openTasks: [], conditions: [] };
+const emptyAttention = { conditions: [] };
 const projects = Array.from({ length: 30 }, (_, i) => ({
   id: String(i), title: `Project ${i}`, icon: '📁', description: null,
   state: 'in-play' as const, createdAt: '2026-01-01',
 }));
 const statusProjects = [
   { ...projects[0], id: 'active', title: 'Active project' },
-  { ...projects[0], id: 'next', title: 'Next project' },
+  { ...projects[0], id: 'source', title: 'Source project' },
   { ...projects[0], id: 'waiting', title: 'Waiting project' },
   { ...projects[0], id: 'after', title: 'After project' },
   { ...projects[0], id: 'target', title: 'Target project' },
@@ -18,11 +17,6 @@ const statusProjects = [
     ...projects[0], id: `backlog-${i}`, title: `Backlog ${i}`, state: 'backlog' as const,
   })),
 ];
-const openTasks = [{
-  id: 'active-task', text: 'Work', parent: projectParent('active'), showUpDate: '2000-01-01',
-  recurrence: null, recurrenceDate: null,
-  createdAt: '2026-01-01', completedAt: null, recordingId: null, sortKey: null,
-}];
 const conditions = [
   { id: 'wait', projectId: 'waiting', kind: 'free-text' as const, text: 'Reply',
     refId: null, targetStatus: null, createdAt: '2026-01-01', resolvedAt: null },
@@ -119,11 +113,11 @@ describe('task pickers', () => {
   it('orders status sections and opens After and Backlog', async () => {
     const onPick = jest.fn();
     const screen = await render(<ProjectPickerSheet open projects={statusProjects}
-      openTasks={openTasks} conditions={conditions} selectedProjectId={null}
+      conditions={conditions} selectedProjectId={null}
       onPick={onPick} onClose={() => {}} />);
     const headers = screen.getAllByRole('button').filter((node) => node.props.accessibilityState?.expanded !== undefined);
     expect(headers.map((node) => node.props.accessibilityLabel)).toEqual([
-      'Active, 1', 'Next, 2', 'Waiting, 1', 'After, 1', 'Backlog, 6',
+      'Active, 3', 'Waiting, 1', 'After, 1', 'Backlog, 6',
     ]);
     expect(screen.getByLabelText('After, 1').props.accessibilityState.expanded).toBe(true);
     expect(screen.getByLabelText('Backlog, 6').props.accessibilityState.expanded).toBe(true);
@@ -133,7 +127,7 @@ describe('task pickers', () => {
 
   it('reveals a folded Backlog match when filtering', async () => {
     const screen = await render(<ProjectPickerSheet open projects={statusProjects}
-      openTasks={openTasks} conditions={conditions} selectedProjectId={null}
+      conditions={conditions} selectedProjectId={null}
       onPick={() => {}} onClose={() => {}} />);
     await fireEvent.press(screen.getByLabelText('Backlog, 6'));
     expect(screen.getByLabelText('Backlog, 6').props.accessibilityState.expanded).toBe(false);
@@ -145,7 +139,7 @@ describe('task pickers', () => {
   });
 
   it('restores a manual fold after search and starts fresh on reopening', async () => {
-    const props = { projects: statusProjects, openTasks, conditions,
+    const props = { projects: statusProjects, conditions,
       selectedProjectId: null, onPick: () => {}, onClose: () => {} };
     const screen = await render(<ProjectPickerSheet {...props} open />);
     await fireEvent.press(screen.getByLabelText('Backlog, 6'));
@@ -161,12 +155,12 @@ describe('task pickers', () => {
   it('lists only eligible After targets and still derives their status from all Projects', async () => {
     const onPick = jest.fn();
     const screen = await render(<ProjectPickerSheet open title="After project"
-      projects={statusProjects} afterSourceProjectId="next"
-      openTasks={openTasks} conditions={conditions} selectedProjectId={null}
+      projects={statusProjects} afterSourceProjectId="source"
+      conditions={conditions} selectedProjectId={null}
       showNoProject={false} onPick={onPick} onClose={() => {}} />);
-    expect(screen.getByLabelText('Active, 1')).toBeTruthy();
+    expect(screen.getByLabelText('Active, 2')).toBeTruthy();
     expect(screen.getByLabelText('After, 1')).toBeTruthy();
-    expect(screen.queryByLabelText('Next project')).toBeNull();
+    expect(screen.queryByLabelText('Source project')).toBeNull();
     await fireEvent.press(screen.getByLabelText('After project'));
     expect(onPick).toHaveBeenCalledWith('after');
   });

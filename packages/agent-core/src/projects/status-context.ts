@@ -1,9 +1,8 @@
-import type { Task } from "../taskdo/types";
 import type { ProjectAttention } from "../taskdo/types";
 import { projectAfterContext } from "./afters";
-import { projectDisplayStatus } from "./derive";
+import { projectDisplayStatus, waitingSince } from "./derive";
 import type { Project } from "./types";
-import { waitingBadge } from "./waiting-badge";
+import { waitingLabel } from "./waiting-label";
 
 export type ProjectStatusContext = {
   label: string;
@@ -13,19 +12,11 @@ export type ProjectStatusContext = {
 
 export function projectStatusContext(
   project: Project,
-  tasks: readonly Task[],
   conditions: readonly ProjectAttention[],
   projects: readonly Project[],
-  today: string,
   now: Date = new Date(),
 ): ProjectStatusContext | null {
-  const status = projectDisplayStatus(
-    project,
-    tasks,
-    today,
-    conditions,
-    projects,
-  );
+  const status = projectDisplayStatus(project, conditions, projects);
   if (status === "after") {
     const context = projectAfterContext(project.id, conditions, projects);
     return context
@@ -37,15 +28,11 @@ export function projectStatusContext(
       : null;
   }
   if (status === "waiting") {
-    const context = waitingBadge(
-      project,
-      tasks,
-      conditions,
-      projects,
-      today,
-      now,
-    );
-    return context ? { ...context, rowLabel: context.label } : null;
+    const since = waitingSince(project, conditions);
+    if (since == null) return null;
+    const elapsed = waitingLabel(since, now);
+    const label = elapsed === "just now" ? elapsed : `for ${elapsed}`;
+    return { label, rowLabel: label, sortKey: since };
   }
   return null;
 }

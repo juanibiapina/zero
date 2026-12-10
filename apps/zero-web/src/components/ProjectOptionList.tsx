@@ -4,7 +4,6 @@ import {
   projectStatusSections,
   type Project,
   type ProjectDisplayStatus,
-  type Task,
   type WaitingCondition,
 } from "@zero/agent-core";
 import { Input } from "@/components/ui/input";
@@ -12,9 +11,7 @@ import { cn } from "@/lib/utils";
 
 export function ProjectOptionList({
   projects,
-  tasks,
   conditions,
-  today,
   afterSourceProjectId,
   selectedProjectId,
   showNoProject = false,
@@ -22,9 +19,7 @@ export function ProjectOptionList({
   onPick,
 }: {
   projects: Project[];
-  tasks: Task[];
   conditions: WaitingCondition[];
-  today: string;
   afterSourceProjectId?: string;
   selectedProjectId?: string | null;
   showNoProject?: boolean;
@@ -34,9 +29,9 @@ export function ProjectOptionList({
   const [filter, setFilter] = useState("");
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
   const sections = useMemo(() => projectStatusSections({
-    projects, tasks, conditions, today, filter, collapseOverride, afterSourceProjectId,
+    projects, conditions, filter, collapseOverride, afterSourceProjectId,
     startExpanded: true,
-  }), [projects, tasks, conditions, today, filter, collapseOverride, afterSourceProjectId]);
+  }), [projects, conditions, filter, collapseOverride, afterSourceProjectId]);
   const searching = filter.trim().length > 0;
 
   return (

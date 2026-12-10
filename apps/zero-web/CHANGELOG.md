@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-10: Remove the Next group from Projects. A project is Active unless it is waiting on something or comes after another project, and dating a task no longer changes a project's status.
+
 - 2026-12-10: Show tasks without a date on Home, including tasks in a project, unless the project is waiting on something or comes after another project. To do one task of such a project now, give it today's date.
 
 - 2026-11-13: Change Pause reminders on a medicine to Pause medicine. A paused medicine's page reads "Paused" and says it sends no reminders and uses no pills; Resume medicine continues it.

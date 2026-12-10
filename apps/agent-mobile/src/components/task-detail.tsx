@@ -44,7 +44,6 @@ type ProjectPickerSheetProps = {
   open: boolean;
   title?: string;
   projects: Project[];
-  openTasks: Task[];
   conditions: WaitingCondition[];
   afterSourceProjectId?: string | null;
   selectedProjectId: string | null;
@@ -64,7 +63,6 @@ export function ProjectPickerSheet(props: ProjectPickerSheetProps) {
 
 function ProjectPicker({
   projects,
-  openTasks,
   conditions,
   afterSourceProjectId,
   selectedProjectId,
@@ -76,11 +74,10 @@ function ProjectPicker({
   const [filter, setFilter] = useState('');
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
   const needle = filter.trim();
-  const today = useLocalDay();
   const grouped = useMemo(() => projectStatusSections({
-    projects, tasks: openTasks, conditions, today, filter, collapseOverride, afterSourceProjectId,
+    projects, conditions, filter, collapseOverride, afterSourceProjectId,
     startExpanded: true,
-  }), [projects, openTasks, conditions, today, filter, collapseOverride, afterSourceProjectId]);
+  }), [projects, conditions, filter, collapseOverride, afterSourceProjectId]);
   const sections = useMemo(() => grouped.map((section) => ({
     ...section, data: section.collapsed ? [] : section.projects,
   })), [grouped]);
@@ -726,7 +723,6 @@ export function useTaskDetail({
       <ProjectPickerSheet
         open={picking && selected != null}
         projects={projects}
-        openTasks={openTasks}
         conditions={conditions}
         selectedProjectId={selectedProjectId}
         onPick={onPickProject}

@@ -14,8 +14,7 @@ the Project out of the way and keeps the reason in view until you resolve it.
 
 - A condition belongs to one Project.
 - A Project can have several. Each resolves on its own.
-- While one is open, it blocks the Project, and the Project's status shows
-  Waiting unless something ranks higher. See [Project](project.md).
+- While one is open, a Project in play is Waiting.
 - The text is free prose. A condition does not point at a Task, a date, or a
   calendar event.
 
@@ -27,7 +26,7 @@ open condition, the section is absent.
 
 ## Interactions
 
-- Project: blocks it. Deleting the Project deletes its conditions.
+- Project: makes it Waiting. Deleting the Project deletes its conditions.
 - Task: completing a Project Task offers "Waiting for…" to add a condition to
   that Project.
 - After: Waiting ranks above it.

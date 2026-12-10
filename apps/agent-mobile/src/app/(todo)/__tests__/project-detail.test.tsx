@@ -313,8 +313,8 @@ describe('ProjectDetailScreen', () => {
 
   it('moves the project to backlog from its status sheet', async () => {
     const screen = await renderScreen();
-    await waitFor(() => expect(screen.getByLabelText('Project status: Next')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Project status: Next'));
+    await waitFor(() => expect(screen.getByLabelText('Project status: Active')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Project status: Active'));
     await fireEvent.press(screen.getByText('Move to backlog'));
 
     await waitFor(() => expect(screen.data.replica!.projects.collection.get('1')?.state).toBe('backlog'));
@@ -322,8 +322,8 @@ describe('ProjectDetailScreen', () => {
 
   it('marks the project done and offers Undo', async () => {
     const screen = await renderScreen();
-    await waitFor(() => expect(screen.getByLabelText('Project status: Next')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Project status: Next'));
+    await waitFor(() => expect(screen.getByLabelText('Project status: Active')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Project status: Active'));
     await fireEvent.press(screen.getByText('Mark done'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));

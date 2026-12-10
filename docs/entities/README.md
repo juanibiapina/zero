@@ -7,9 +7,9 @@ behaves when it meets every other piece.
 
 Game design thinking, not foreign keys. Water next to lava makes obsidian.
 Redstone next to a piston pushes it. Those rules make the game, and nobody
-derives them from a schema. In the same way, a Task with a date that arrives
-makes its Project Active, and completing a Project releases the Projects that
-wait for it. Each rule is a decision someone made on purpose.
+derives them from a schema. In the same way, an open Waiting condition keeps
+a Project's undated Tasks off Home, and completing a Project releases the
+Projects that wait for it. Each rule is a decision someone made on purpose.
 
 So we prefer specific blocks with specific behavior over generic ones. A typed
 Preference that flags a movie without original audio beats a generic Note that
@@ -55,10 +55,10 @@ Read a row as "this block, when it meets that one".
 
 | | Task | Project | Waiting | After | Medicine | Night routine | Recording | Shopping item | Prompt |
 |---|---|---|---|---|---|---|---|---|---|
-| **Task** | Shares one manual order | Belongs to at most one. An arrived date makes it Active, a future date makes it Waiting until that day | Completing a Project Task offers to add what the Project now waits for | None | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
+| **Task** | Shares one manual order | Belongs to at most one | Completing a Project Task offers to add what the Project now waits for | None | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
 | **Project** | Deleting it deletes its Tasks | After another Project, through After | Owns any number. One open condition makes it Waiting | Completing it releases the Projects that wait for it. Undo restores them | None | None | None | None | None |
-| **Waiting** | Keeps its Project's undated Tasks off Home | Blocks one Project and goes when it goes | Each resolves on its own | Outranks After | None | None | None | None | None |
-| **After** | Keeps its Project's undated Tasks off Home | Blocks one Project until another is Done. No cycles | Ranks below Waiting | Several on one Project must all resolve | None | None | None | None | None |
+| **Waiting** | Keeps its Project's undated Tasks off Home | Makes one Project Waiting and goes when it goes | Each resolves on its own | Outranks After | None | None | None | None | None |
+| **After** | Keeps its Project's undated Tasks off Home | Makes one Project After until another is Done. No cycles | Ranks below Waiting | Several on one Project must all resolve | None | None | None | None | None |
 | **Medicine** | A low supply adds one restock Task. Deleting it leaves its Tasks loose | None | None | None | Each Medicine has its own Doses, or its own Intakes when taken as needed | None | None | None | None |
 | **Night routine** | None | None | None | None | None | One per user. Each night is a copy of the one before | None | None | None |
 | **Recording** | Lists the open Tasks that refer to it. Deleting it keeps them without the link | None | None | None | None | None | Each stands alone. Only its transcript is added after saving | None | None |
@@ -74,8 +74,8 @@ Places and agents:
 
 | | Home | Upcoming | Projects | Medicines | Agents |
 |---|---|---|---|---|---|
-| **Task** | Tasks with an arrived date, and undated Tasks unless their Project is blocked. Never from a Backlog or Done Project | Tasks with a future date | Inside its Project | | List, add, edit, complete, reopen, set repeats, link to a Recording |
-| **Project** | Next and Waiting Projects, when Home has no Tasks | | Grouped by attention, each with its own workspace | | List, add, edit, change state, delete |
+| **Task** | Tasks with an arrived date, and undated Tasks unless their Project is Waiting or After. Never from a Backlog or Done Project | Tasks with a future date | Inside its Project | | List, add, edit, complete, reopen, set repeats, link to a Recording |
+| **Project** | | | Grouped by attention, each with its own workspace | | List, add, edit, change state, delete |
 | **Waiting** | | | In its Project | | List, add, resolve, delete |
 | **After** | | | In its Project, and as its own Projects section | | List, add, delete |
 | **Medicine** | Its restock Tasks, as loose Tasks | | | Its own list and detail | List only |

@@ -1,9 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLiveQuery } from "@tanstack/react-db";
-import { isNull } from "@tanstack/db";
 import { TodoComposer } from "@/components/todo-composer";
-import { useLocalDay } from "@/lib/local-day";
 import {
   LOADING_TEXT_DELAY_MS,
   projectStatusSections,
@@ -47,14 +45,10 @@ function ProjectsPanel() {
 }
 
 function ProjectsReady({ replica }: { replica: TaskdoReplica }) {
-  const { projects: api, tasks: tasksApi, waits: waitsApi } = replica;
+  const { projects: api, waits: waitsApi } = replica;
   const navigate = useNavigate();
   const { data: projects, isLoading } = useLiveQuery((q) =>
     q.from({ p: api.collection }).orderBy(({ p }) => p.createdAt, "asc"),
-  );
-  // Open tasks drive each project's derived display status (active vs next).
-  const { data: openTasks } = useLiveQuery((q) =>
-    q.from({ t: tasksApi.collection }).where(({ t }) => isNull(t.completedAt)),
   );
   // Open waiting conditions make a project display as waiting.
   const { data: conditions } = useLiveQuery((q) =>
@@ -64,20 +58,15 @@ function ProjectsReady({ replica }: { replica: TaskdoReplica }) {
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
 
   const list = useMemo(() => projects ?? [], [projects]);
-  const tasks = useMemo(() => openTasks ?? [], [openTasks]);
   const conds = useMemo(() => conditions ?? [], [conditions]);
-  const today = useLocalDay();
   const sections = useMemo(
     () =>
-      projectStatusSections({ projects: list, tasks, conditions: conds, today, collapseOverride }),
-    [list, tasks, conds, today, collapseOverride],
+      projectStatusSections({ projects: list, conditions: conds, collapseOverride }),
+    [list, conds, collapseOverride],
   );
-  // A project's waiting badge text, non-null only for waiting projects:
-  // "for <elapsed>" for a condition wait, "until <day>" for a date wait.
   const labelOf = useCallback(
-    (p: Project) =>
-      projectStatusContext(p, tasks, conds, list, today)?.rowLabel ?? null,
-    [tasks, conds, list, today],
+    (p: Project) => projectStatusContext(p, conds, list)?.rowLabel ?? null,
+    [conds, list],
   );
   const view = listView({ count: sections.length, isLoading });
   const showLoadingText = useDelayed(view === "loading", LOADING_TEXT_DELAY_MS);

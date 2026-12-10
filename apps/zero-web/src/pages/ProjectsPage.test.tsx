@@ -87,14 +87,14 @@ vi.mock("frimousse", () => {
 const project = (
   id: string,
   title: string,
-  state: ProjectState | "next" = "in-play",
+  state: ProjectState = "in-play",
   icon = "📁",
 ): Project => ({
   id,
   title,
   icon,
   description: null,
-  state: state === "next" ? "in-play" : state,
+  state,
   createdAt: `2023-01-0${id.slice(-1)}T00:00:00.000Z`,
 });
 
@@ -231,20 +231,20 @@ describe("ProjectsPage", () => {
   });
 
   it("shows the fetched projects with their icons", async () => {
-    setApi([project("1", "Run a 5K", "next", "🏃")]);
+    setApi([project("1", "Run a 5K", "in-play", "🏃")]);
     renderApp();
     expect(await screen.findByText("Run a 5K")).toBeInTheDocument();
     expect(screen.getByText("🏃")).toBeInTheDocument();
   });
 
   it("badges each waiting project with how long it has waited, longest-first", async () => {
-    // Both projects are 'next' with an open condition and no tasks, so both
+    // Both projects are in play with an open condition and no tasks, so both
     // derive to waiting. "Older" has the earlier condition, so it has waited
     // longer and must sort above "Newer".
     setApi(
       [
-        project("1", "Newer wait", "next"),
-        project("2", "Older wait", "next"),
+        project("1", "Newer wait", "in-play"),
+        project("2", "Older wait", "in-play"),
       ],
       [],
       [
@@ -268,12 +268,9 @@ describe("ProjectsPage", () => {
     ).toBeTruthy();
   });
 
-  it("badges a project waiting only on a future-dated task with its day, and shows it on the detail screen", async () => {
-    // A 'next' project whose sole task is dated in the far future derives to
-    // waiting-until — no stored condition. The list badge and the detail
-    // Waiting-on row both read the target day.
+  it("keeps a project whose only task has a future date Active, without a Waiting badge", async () => {
     setApi(
-      [project("1", "Trip planning", "next")],
+      [project("1", "Trip planning", "in-play")],
       [
         {
           ...task("t1", "book flights", "1"),
@@ -283,13 +280,10 @@ describe("ProjectsPage", () => {
     );
     renderApp();
     await screen.findByText("Trip planning");
-    // The Projects list badges it "until <day>" (aria "Waiting until …").
-    expect(screen.getByLabelText(/^Waiting until /)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Waiting/)).toBeNull();
 
     await openDetail("Trip planning");
-    expect(screen.getByText(/^Waiting · until /)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Waiting on" })).toBeNull();
-    expect(screen.queryByText("auto")).toBeNull();
+    expect(screen.getByText("Active")).toBeInTheDocument();
   });
 
   it("folds Backlog until its section is manually expanded", async () => {
@@ -311,7 +305,7 @@ describe("ProjectsPage", () => {
     setApi(
       [
         project("1", "After project"),
-        project("2", "Prerequisite", "next", "🏠"),
+        project("2", "Prerequisite", "in-play", "🏠"),
         project("3", "Waiting project"),
       ],
       [],
@@ -333,7 +327,7 @@ describe("ProjectsPage", () => {
   });
 
   it("navigates from a list row to the project's own screen", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openDetail("Run a 5K");
     // The editable title heading is a detail-only affordance.
@@ -343,7 +337,7 @@ describe("ProjectsPage", () => {
   });
 
   it("reads a saved description as text and edits it on click", async () => {
-    setApi([{ ...project("1", "Run a 5K", "next"), description: "Finish a community race" }]);
+    setApi([{ ...project("1", "Run a 5K", "in-play"), description: "Finish a community race" }]);
     renderApp(["/projects/1"]);
     const text = await screen.findByRole("button", { name: /Edit project description:\s*Finish a community race/ });
     expect(screen.queryByRole("textbox", { name: "Project description" })).not.toBeInTheDocument();
@@ -360,7 +354,7 @@ describe("ProjectsPage", () => {
   });
 
   it("adds a task to a project from its detail screen", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openDetail("Run a 5K");
     fireEvent.click(screen.getByRole("button", { name: "Add to Run a 5K" }));
@@ -497,7 +491,7 @@ describe("ProjectsPage", () => {
   });
 
   it("completes a task from the detail screen and offers Undo that reopens it", async () => {
-    setApi([project("1", "Run a 5K", "next")], [task("t1", "buy running shoes", "1")]);
+    setApi([project("1", "Run a 5K", "in-play")], [task("t1", "buy running shoes", "1")]);
     renderApp(["/projects/1"]);
     const complete = await screen.findByRole("button", {
       name: 'Complete "buy running shoes"',
@@ -537,7 +531,7 @@ describe("ProjectsPage", () => {
     setApi(
       [
         project("1", "Move house"),
-        project("2", "Sell old house", "next", "🏠"),
+        project("2", "Sell old house", "in-play", "🏠"),
       ],
       [],
       [dependencyCondition("dependency", "1", "2")],
@@ -580,12 +574,12 @@ describe("ProjectsPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "After" })).toBeNull(),
     );
-    expect(screen.getByText("Next")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.queryByText("Waiting on")).toBeNull();
   });
 
   it("adds a free-text waiting condition from the detail screen", async () => {
-    setApi([project("1", "Send tax letter", "next")]);
+    setApi([project("1", "Send tax letter", "in-play")]);
     renderApp();
     await openDetail("Send tax letter");
     fireEvent.click(screen.getByRole("button", { name: "Add to Send tax letter" }));
@@ -605,7 +599,7 @@ describe("ProjectsPage", () => {
   it("adds an After relationship through a searchable Project-only picker", async () => {
     setApi([
       project("1", "Move house"),
-      project("2", "Sell old house", "next", "🏠"),
+      project("2", "Sell old house", "in-play", "🏠"),
     ]);
     renderApp();
     await openDetail("Move house");
@@ -627,7 +621,7 @@ describe("ProjectsPage", () => {
   });
 
   it("changes the project icon from the detail screen picker", async () => {
-    setApi([project("1", "Run a 5K", "next", "🏃")]);
+    setApi([project("1", "Run a 5K", "in-play", "🏃")]);
     renderApp();
     await openDetail("Run a 5K");
     // The picker is hidden until the icon is tapped (de-emphasized).
@@ -644,7 +638,7 @@ describe("ProjectsPage", () => {
   });
 
   it("moves a project to backlog from the overflow menu", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openDetail("Run a 5K");
     fireEvent.click(screen.getByRole("button", { name: "Project actions" }));
@@ -655,31 +649,8 @@ describe("ProjectsPage", () => {
     await waitFor(() => expect(screen.getByText("Backlog")).toBeInTheDocument());
   });
 
-  it("shows a project as Active once one of its tasks has an arrived date", async () => {
-    // A 'next' project with a shown-up dated open task derives to Active.
-    setApi(
-      [project("1", "Run a 5K", "next")],
-      [
-        {
-          id: "t1",
-          text: "buy shoes",
-          showUpDate: "2023-01-01",
-          recurrence: null,
-          recurrenceDate: null,
-          createdAt: "2023-01-01T00:00:00.000Z",
-          completedAt: null,
-          parent: projectParent("1"),
-          recordingId: null,
-          sortKey: null,
-        },
-      ],
-    );
-    renderApp();
-    await waitFor(() => expect(screen.getByText("Active")).toBeInTheDocument());
-  });
-
   it("marks a Project done immediately and offers Undo", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openDetail("Run a 5K");
     fireEvent.click(screen.getByRole("button", { name: "Project actions" }));
@@ -698,7 +669,7 @@ describe("ProjectsPage", () => {
   });
 
   it("deletes a project from detail and it leaves the list immediately", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openDetail("Run a 5K");
     fireEvent.click(screen.getByRole("button", { name: "Project actions" }));
@@ -734,7 +705,7 @@ describe("ProjectsPage", () => {
   });
 
   it("redirects to the list when the project id is unknown", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp(["/projects/nope"]);
     // After the collection loads without a match, it falls back to the list.
     expect(
@@ -839,7 +810,7 @@ describe("project icon suggestions", () => {
   });
 
   it("fetches on open when the cache is empty and shows chips", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openIconPicker("Run a 5K");
     // The fetch-on-open fallback fires because nothing warmed this project.
@@ -850,7 +821,7 @@ describe("project icon suggestions", () => {
   });
 
   it("applies a tapped suggestion through the edit path", async () => {
-    setApi([project("1", "Run a 5K", "next", "🏃")]);
+    setApi([project("1", "Run a 5K", "in-play", "🏃")]);
     renderApp();
     await openIconPicker("Run a 5K");
     const chip = await screen.findByRole("button", {
@@ -877,7 +848,7 @@ describe("project icon suggestions", () => {
           }),
       } as unknown as Response),
     );
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openIconPicker("Run a 5K");
     expect(
@@ -892,7 +863,7 @@ describe("project icon suggestions", () => {
   });
 
   it("refreshes suggestions on demand", async () => {
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openIconPicker("Run a 5K");
     await screen.findByRole("button", { name: "Use suggested icon 🌟" });
@@ -907,7 +878,7 @@ describe("project icon suggestions", () => {
 
   it("keeps the manual picker usable when suggestions fail", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
-    setApi([project("1", "Run a 5K", "next")]);
+    setApi([project("1", "Run a 5K", "in-play")]);
     renderApp();
     await openIconPicker("Run a 5K");
     // The soft-failure line appears and the full manual picker is still present.

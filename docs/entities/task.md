@@ -15,9 +15,9 @@ explains why they cannot happen yet.
 
 ## Rules
 
-- Home shows a Task when its date has arrived, or when it has no date and its
-  Project is not [blocked](project.md). To do one Task of a blocked Project,
-  give it today's date.
+- Home shows a Task when its date has arrived, or when it has no date and it is
+  loose or its [Project](project.md) is Active. To do one Task of a Waiting or
+  After Project, give it today's date.
 - A future date parks any Task in Upcoming. It returns to Home on its day.
 - A Task in a Backlog or Done Project never reaches Home.
 - A repeating Task stays one Task. Completing it moves it to the next date.
@@ -37,10 +37,8 @@ turns it into the schedule. Tapping the phrase keeps the words as plain text.
 
 ## Interactions
 
-- Project: a Task belongs to at most one Project. A Task with an arrived date
-  makes its Project Active. A Task with a future date makes its Project Waiting
-  until that day. Deleting a Project deletes its Tasks. Moving a Task into a
-  Project keeps its date.
+- Project: a Task belongs to at most one Project. Deleting a Project deletes
+  its Tasks. Moving a Task into a Project keeps its date.
 - Waiting: completing a Project Task offers "Waiting for…", to record what the
   Project now waits for.
 - After: none.

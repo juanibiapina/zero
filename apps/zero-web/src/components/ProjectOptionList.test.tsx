@@ -1,37 +1,31 @@
-import { projectParent } from "@zero/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { type Project, type Task, type WaitingCondition } from "@zero/agent-core";
+import { type Project, type WaitingCondition } from "@zero/agent-core";
 import { ProjectOptionList } from "./ProjectOptionList";
 
 const project = (id: string, state: Project["state"] = "in-play"): Project => ({
   id, title: id, state, icon: "📁", description: null, createdAt: "2026-01-01",
 });
 const projects = [
-  project("active"), project("next"), project("waiting"), project("after"),
+  project("active"), project("waiting"), project("after"),
   project("target"), ...Array.from({ length: 6 }, (_, i) => project(`backlog ${i}`, "backlog")),
   project("done", "done"),
 ];
-const tasks: Task[] = [{
-  id: "work", text: "Work", parent: projectParent("active"), showUpDate: "2000-01-01",
-  recurrence: null, recurrenceDate: null,
-  completedAt: null, createdAt: "2026-01-01", recordingId: null, sortKey: null,
-}];
 const conditions: WaitingCondition[] = [
   { id: "wait", projectId: "waiting", kind: "free-text", text: "Reply", refId: null,
     targetStatus: null, createdAt: "2026-01-01", resolvedAt: null },
   { id: "after-link", projectId: "after", kind: "project-status", text: null, refId: "target",
     targetStatus: "done", createdAt: "2026-01-01", resolvedAt: null },
 ];
-const props = { projects, tasks, conditions, today: "2026-09-24", onPick: vi.fn() };
+const props = { projects, conditions, onPick: vi.fn() };
 
 describe("ProjectOptionList", () => {
   it("orders status sections and keeps Backlog and After reachable", () => {
     const onPick = vi.fn();
     render(<ProjectOptionList {...props} onPick={onPick} showNoProject selectedProjectId={null} />);
-    const headers = screen.getAllByRole("button", { name: /^(Active|Next|Waiting|After|Backlog), / });
+    const headers = screen.getAllByRole("button", { name: /^(Active|Waiting|After|Backlog), / });
     expect(headers.map((header) => header.getAttribute("aria-label"))).toEqual([
-      "Active, 1", "Next, 2", "Waiting, 1", "After, 1", "Backlog, 6",
+      "Active, 2", "Waiting, 1", "After, 1", "Backlog, 6",
     ]);
     expect(screen.getByRole("button", { name: "After, 1" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Backlog, 6" })).toHaveAttribute("aria-expanded", "true");

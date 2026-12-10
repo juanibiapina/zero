@@ -298,19 +298,19 @@ describe("HomePage", () => {
     expect(screen.getByRole('button', { name: 'Backlog 5' })).toBeInTheDocument();
   });
 
-  it("groups both Project selectors using future work outside Home", async () => {
-    setApi([
-      taskRow('1', 'Loose task'),
-      taskRow('2', 'Future work', { parent: projectParent('p'), showUpDate: '2099-01-01' }),
-    ], [projectRow('p', { title: 'Future project' }), projectRow('n', { title: 'Next project' })]);
+  it("groups both Project selectors by status", async () => {
+    setApi([taskRow('1', 'Loose task')], [
+      projectRow('p', { title: 'Future project' }),
+      projectRow('b', { title: 'Someday project', state: 'backlog' }),
+    ]);
     render(<HomePage />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('button', { name: 'Add to a project' }));
-    expect(screen.getByRole('button', { name: 'Waiting, 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Active, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Backlog, 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add to a project' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit "Loose task"' }));
     fireEvent.click(screen.getByRole('button', { name: 'Project' }));
-    expect(screen.getByRole('button', { name: 'Waiting, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Active, 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Future project' })).toBeInTheDocument();
   });
 

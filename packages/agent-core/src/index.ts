@@ -93,7 +93,6 @@ export {
   projectDisplayStatus,
   unresolvedConditions,
   waitingSince,
-  waitingUntil,
 } from "./projects/derive";
 export {
   isManualWaitingCondition,
@@ -114,13 +113,6 @@ export {
   type ProjectStatusContext,
 } from "./projects/status-context";
 export { waitingLabel } from "./projects/waiting-label";
-export { waitingBadge, type WaitingBadge } from "./projects/waiting-badge";
-export {
-  homeCallToAction,
-  homeCallToActionCopy,
-  type HomeCallToAction,
-  type HomeCallToActionCopy,
-} from "./projects/call-to-action";
 
 // Manual Waiting and Project After share persistence, not product semantics.
 export type {

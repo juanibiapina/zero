@@ -133,14 +133,14 @@ export function TodoComposer({ replica, projectId: contextProjectId = null, init
         </label>)}
       </div> : null}
       {(kind === "waiting" || kind === "after") && context ? <p className="text-sm text-muted-foreground">For {context.icon} {context.title}</p> : null}
-      {kind === "after" ? <ProjectOptionList projects={projects} tasks={tasks} conditions={conditions} today={today} afterSourceProjectId={contextProjectId ?? undefined} emptyCopy="No available projects" onPick={(id) => { if (id) void add(id); }} /> : <>
+      {kind === "after" ? <ProjectOptionList projects={projects} conditions={conditions} afterSourceProjectId={contextProjectId ?? undefined} emptyCopy="No available projects" onPick={(id) => { if (id) void add(id); }} /> : <>
         <TaskFields compact draft={draftView}
           inputProps={{ ref: input, autoFocus: true, placeholder, "aria-label": placeholder }}
           onChangeText={(next) => { setDraft((current) => current.change(next)); onDraftChange?.(next.trim() !== ""); }}
           onDismissRange={(range) => setDraft((current) => current.dismiss(range))}
           trailing={<Button type="submit" disabled={pending || (kind === "task" ? draftView.commit.kind !== "ready" : !effectiveText.trim())}>{pending ? "Saving…" : "Add"}</Button>}
           dateField={kind === "task" ? { onPick: (next) => setDraft((current) => current.pickCreationDate(next, today)) } : undefined}
-          projectField={kind === "task" ? { projects, tasks, conditions, projectId, loading: projectChoice.loading, onClear: () => projectChoice.pick(null), onPick: projectChoice.pick } : undefined}
+          projectField={kind === "task" ? { projects, conditions, projectId, loading: projectChoice.loading, onClear: () => projectChoice.pick(null), onPick: projectChoice.pick } : undefined}
           leading={kind === "project" ? <Popover open={pickingIcon} onOpenChange={setPickingIcon}>
             <PopoverTrigger asChild>
               <button type="button" aria-label={`Change icon, ${projectIcon.choice.icon}`}

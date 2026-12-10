@@ -164,7 +164,6 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
     [api, navigate],
   );
 
-  const today = useLocalDay();
   const detail = useTaskEditor({ replica, projects: list, tasks, conditions: conds, currentProjectId: id, onError: setError });
   const add = useTodoAdd({ replica, projectId: id, initialKind: "task" });
 
@@ -176,14 +175,8 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
     return <Navigate to="/projects" replace />;
   }
 
-  const displayStatus = projectDisplayStatus(project, tasks, today, conds, list);
-  const statusContext = projectStatusContext(
-    project,
-    tasks,
-    conds,
-    list,
-    today,
-  );
+  const displayStatus = projectDisplayStatus(project, conds, list);
+  const statusContext = projectStatusContext(project, conds, list);
 
   return (
     <div className="space-y-6">
@@ -231,8 +224,6 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
         project={project}
         waitsApi={waitsApi}
         projects={list}
-        tasks={tasks}
-        today={today}
         onError={setError}
       />
 
@@ -759,15 +750,11 @@ function ProjectRelations({
   project,
   waitsApi,
   projects,
-  tasks,
-  today,
   onError,
 }: {
   project: Project;
   waitsApi: TodoWaits;
   projects: Project[];
-  tasks: Task[];
-  today: string;
   onError: (message: string) => void;
 }) {
   const navigate = useNavigate();
@@ -881,8 +868,8 @@ function ProjectRelations({
               </PopoverTrigger>
               <PopoverContent align="end" className="flex w-80 flex-col gap-2">
                 <h3 className="font-semibold">After project</h3>
-                <ProjectOptionList projects={projects} tasks={tasks} conditions={conditions}
-                  today={today} afterSourceProjectId={project.id} emptyCopy="No available projects"
+                <ProjectOptionList projects={projects} conditions={conditions}
+                  afterSourceProjectId={project.id} emptyCopy="No available projects"
                   onPick={(candidateId) => { if (candidateId) addAfter(candidateId); }} />
               </PopoverContent>
             </Popover>

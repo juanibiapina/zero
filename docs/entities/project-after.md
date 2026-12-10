@@ -18,8 +18,7 @@ same.
   Done.
 - It points only at another Project. It never points at itself, at a Done
   Project, or in a circle.
-- Until then it blocks the Project, and the Project's status shows After
-  unless something ranks higher. See [Project](project.md).
+- Until then, a Project in play is After, unless a Waiting condition is open.
 
 ## How it looks
 
@@ -32,7 +31,7 @@ list has an After group, collapsed by default.
 - Project: completing the other Project resolves the After. Undo restores it.
   Deleting either Project removes the relationship.
 - Waiting: ranks below it.
-- Task: none. Its effect on Home comes through the blocked Project.
+- Task: none.
 - Medicine: none.
 - Agents: list, add, and delete.
 
