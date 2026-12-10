@@ -33,7 +33,7 @@ describe("todo MCP server", () => {
     });
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate"))
-      .toBe('Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"');
+      .toBe('Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp", scope="profile email"');
   });
 
   it("names the MCP endpoint as the resource, the audience tokens must carry", async () => {
@@ -86,6 +86,11 @@ describe("todo MCP server", () => {
     const result = await client.callTool({ name: "medicines_edit", arguments: { id: "m1", paused: true } });
     expect(result.isError).toBe(true);
     expect(runOperation).not.toHaveBeenCalled();
+  });
+
+  it("challenges a GET without a token before refusing the method", async () => {
+    const response = await buildApp({})("http://localhost/mcp");
+    expect(response.status).toBe(401);
   });
 
   it("answers GET with 405 because the server is stateless", async () => {

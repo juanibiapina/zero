@@ -76,11 +76,14 @@ function perResource<T>(build: (resourceUrl: string) => T) {
 
 // Every MCP request needs a token: Zero's MCP server has nothing public.
 const discoverable = false;
+// The scopes clients request, named in the 401 challenge and the metadata.
+const challengeScopes = ["profile", "email"];
 const TEST_TOKEN_LIFETIME_SECONDS = 3600;
 
 const testAuth = perResource((resourceUrl) => mcpAuth({
   resourceUrl,
   discoverable,
+  challengeScopes,
   verifyToken: async (token) => ({
     token,
     clientId: "test",
@@ -90,13 +93,13 @@ const testAuth = perResource((resourceUrl) => mcpAuth({
   }),
 }));
 
-const clerkAuth = perResource((resourceUrl) => mcpAuth({ resourceUrl, discoverable }));
+const clerkAuth = perResource((resourceUrl) => mcpAuth({ resourceUrl, discoverable, challengeScopes }));
 
 const authenticate: MiddlewareHandler<{ Bindings: Env }> = async (c, next) =>
   (c.env.ENVIRONMENT === "test" ? testAuth(c) : clerkAuth(c))(c, next);
 
 const resourceMetadata = perResource((resourceUrl) =>
-  protectedResourceMetadataHandler({ resourceUrl, properties: { scopes_supported: ["profile", "email"] } }));
+  protectedResourceMetadataHandler({ resourceUrl, challengeScopes }));
 
 export const createMcpRoutes = ({ resolveToday = userToday }: { resolveToday?: ResolveToday } = {}) => {
   const router = new Hono<{ Bindings: Env }>();
@@ -106,7 +109,7 @@ export const createMcpRoutes = ({ resolveToday = userToday }: { resolveToday?: R
   router.get("/.well-known/oauth-protected-resource", serveResourceMetadata);
   router.get("/.well-known/oauth-authorization-server", authorizationServerMetadataHandler());
 
-  router.on(["GET", "DELETE"], "/mcp", (c) => c.json({ error: "Method not allowed" }, 405, { Allow: "POST" }));
+  router.on(["GET", "DELETE"], "/mcp", authenticate, (c) => c.json({ error: "Method not allowed" }, 405, { Allow: "POST" }));
   router.post("/mcp", authenticate, (c) => {
     const userId = c.get("mcpAuth")?.extra?.userId;
     if (typeof userId !== "string" || !userId) return c.json({ error: "Unauthorized" }, 401);
