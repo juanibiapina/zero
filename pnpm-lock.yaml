@@ -247,11 +247,11 @@ importers:
         specifier: ^3.36.0
         version: 3.36.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/hono':
-        specifier: ^0.1.110
-        version: 0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^1.0.2
+        version: 1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/mcp-tools':
         specifier: ^0.9.0
-        version: 0.9.0(@cfworker/json-schema@4.1.1)(@clerk/hono@0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(express@5.2.1)(hono@4.13.23)(zod@4.6.7)
+        version: 0.9.0(@cfworker/json-schema@4.1.1)(@clerk/hono@1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(express@5.2.1)(hono@4.13.23)(zod@4.6.7)
       '@hono/zod-openapi':
         specifier: ^1.6.3
         version: 1.6.3(hono@4.13.23)(zod@4.6.7)
@@ -444,8 +444,8 @@ importers:
         specifier: ^3.36.0
         version: 3.36.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/hono':
-        specifier: ^0.1.110
-        version: 0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^1.0.2
+        version: 1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@zero/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -2082,6 +2082,10 @@ packages:
     resolution: {integrity: sha512-M0hdKNZflm2L6FtZ0aRyZIRypxVtnfuMQV44Y9/m8riyznpFrPCf02gNCOITthHzepChzFx4XuVOG5QHVLmFgw==}
     engines: {node: '>=20.9.0'}
 
+  '@clerk/backend@3.36.2':
+    resolution: {integrity: sha512-U8HLvzyRc24ZjNKMBemdxthLptF2dvuYWsMh4GcWXvJ7AQ50jkeU2jsTrkm8bogACpyrQxNZGuAASk5J4mVPXg==}
+    engines: {node: '>=20.9.0'}
+
   '@clerk/clerk-js@6.50.1':
     resolution: {integrity: sha512-41pv4HyOTHejA3dGxKJKNJBFny9Va3k3zQcPV6xgItjHMYiNMIpFLvWTXkw7wUl/nTGRxfWrsAuFBPJCM1vn3A==}
     engines: {node: '>=20.9.0'}
@@ -2140,11 +2144,11 @@ packages:
       react-native-webview:
         optional: true
 
-  '@clerk/hono@0.1.110':
-    resolution: {integrity: sha512-OkS/2P7grewaJ77cUtRBU97AlHLHyT6sCiLLSteUGv/xhz32L/Qivb8yQRsZw+afeCW1cdPg6kDh231EloVBBw==}
+  '@clerk/hono@1.0.2':
+    resolution: {integrity: sha512-iGjWKR5nD3O3Ftw3n3xY2Kgc7i8tJu2NG6+pYPBn6/1UG3PJYNmEEF4+gU5D9SxfkeyY+a1V36MC72RDQi6Qcw==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
-      hono: '>=4'
+      hono: ^4.0.0 || ^5.0.0
 
   '@clerk/mcp-tools@0.9.0':
     resolution: {integrity: sha512-JyX2ny3y6Lve8A66rLEr2jM2P//ONkyBznVMpT5UyzJ21kgqPJ+FjCQEQGXku+Vq2zi1Hihv5pU4Wvn+G2+KHQ==}
@@ -2185,18 +2189,6 @@ packages:
     peerDependencies:
       react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
       react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
-
-  '@clerk/shared@4.50.0':
-    resolution: {integrity: sha512-SdGGO4/R9HVFN9AOXDdNgt9XzsS0yCpLtcxHSaxkbPC97ORK28UmJOq3R9cK2ScqLAs0Kw8MbFy78mc9vP7oMw==}
-    engines: {node: '>=20.9.0'}
-    peerDependencies:
-      react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
-      react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
-    peerDependenciesMeta:
-      react:
-        optional: true
-      react-dom:
-        optional: true
 
   '@clerk/shared@4.53.0':
     resolution: {integrity: sha512-fbpVahNF7PS3qx6j0YNnQMFrplhty1w0xjcRxI9OVJ4pwPyYT1DwXTYxtxKveHouYrtCC19eOc/zcJy52eCG3w==}
@@ -10200,6 +10192,9 @@ packages:
   standardwebhooks@1.4.1:
     resolution: {integrity: sha512-K1p/g4/3BBh3lQE/u9F3Oa5Do2+pN35JUaxJf2UL8I13tZpV22SZ+JPbgelyD/pikkjrRj9cNBB2rbKwpg0GFA==}
 
+  standardwebhooks@1.4.2:
+    resolution: {integrity: sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA==}
+
   starlight-llms-txt@0.12.0:
     resolution: {integrity: sha512-ya4c0ZoiPUXuHDzd3AYCKh78Y3II3EToSE9Yp6uVN0c2UUKoNpqTjijhW86W/4toZzSUhWSnxeYs7QBcXNIPGg==}
     peerDependencies:
@@ -12713,6 +12708,14 @@ snapshots:
       - react
       - react-dom
 
+  '@clerk/backend@3.36.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      standardwebhooks: 1.4.2
+    transitivePeerDependencies:
+      - react
+      - react-dom
+
   '@clerk/clerk-js@6.50.1(@types/react@19.3.0)(bufferutil@4.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(use-sync-external-store@1.6.0(react@19.3.0))(utf-8-validate@5.0.10)(zod@4.6.7)':
     dependencies:
       '@base-org/account': 2.0.1(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(typescript@6.0.3)(use-sync-external-store@1.6.0(react@19.3.0))(utf-8-validate@5.0.10)(zod@4.6.7)
@@ -12770,21 +12773,21 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@clerk/hono@0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/hono@1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/backend': 3.36.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/shared': 4.50.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/backend': 3.36.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       hono: 4.13.23
     transitivePeerDependencies:
       - react
       - react-dom
 
-  '@clerk/mcp-tools@0.9.0(@cfworker/json-schema@4.1.1)(@clerk/hono@0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(express@5.2.1)(hono@4.13.23)(zod@4.6.7)':
+  '@clerk/mcp-tools@0.9.0(@cfworker/json-schema@4.1.1)(@clerk/hono@1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(express@5.2.1)(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      '@clerk/hono': 0.1.110(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/hono': 1.0.2(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       express: 5.2.1
       hono: 4.13.23
     transitivePeerDependencies:
@@ -12800,16 +12803,6 @@ snapshots:
   '@clerk/react@6.20.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
-  '@clerk/shared@4.50.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@tanstack/query-core': 5.108.6
-      dequal: 2.0.3
-      glob-to-regexp: 0.4.1
-      js-cookie: 3.0.8
-    optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -22367,6 +22360,8 @@ snapshots:
       '@stablelib/base64': 1.0.1
       '@stablelib/ed25519': 1.0.3
       fast-sha256: 1.3.0
+
+  standardwebhooks@1.4.2: {}
 
   starlight-llms-txt@0.12.0(@astrojs/markdown-satteri@0.4.10)(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@26.6.11)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.2.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(typescript@6.0.3))(astro@7.4.14(@types/node@26.6.11)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.2.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:

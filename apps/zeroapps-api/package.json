@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@clerk/backend": "^3.36.0",
-    "@clerk/hono": "^0.1.110",
+    "@clerk/hono": "^1.0.2",
     "@zero/auth": "workspace:*",
     "@zero/errors-core": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
