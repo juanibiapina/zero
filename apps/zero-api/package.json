@@ -23,7 +23,7 @@
     "@zeroapps/recurrence": "workspace:*",
     "@zeroapps/typesafe": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
-    "hono": "^4.13.23",
+    "hono": "^5.0.1",
     "mermaid": "^12.4.1",
     "tinybase": "10.1.0",
     "zod": "^4.6.7"
