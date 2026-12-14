@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@clerk/expo": "^4.18.1",
+    "@clerk/expo": "^4.18.6",
     "@expo/material-symbols": "^0.1.1",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/ui": "~58.0.27",
@@ -58,7 +58,7 @@
     "rn-emoji-keyboard": "^1.7.0",
     "tailwind-merge": "^3.7.3",
     "tinybase": "10.1.0",
-    "uniwind": "^1.14.0"
+    "uniwind": "^1.14.1"
   },
   "devDependencies": {
     "@babel/plugin-transform-react-jsx": "^7.29.17",
