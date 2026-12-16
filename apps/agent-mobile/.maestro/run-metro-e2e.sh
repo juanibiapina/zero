@@ -38,8 +38,6 @@ PRODUCTION_SNAPSHOT_TAKEN=0
 METRO_PID=""
 WORKER_PID=""
 SERIAL=""
-STAY_ON_BEFORE=""
-LOCAL_NETWORK_GRANTED_BY_RUN=0
 
 mkdir -p "$ARTIFACT_DIR/maestro"
 : > "$ARTIFACT_DIR/runner.log"
@@ -105,13 +103,16 @@ phone_settings() {
 }
 
 restore_phone_settings() {
-  if [[ "$LOCAL_NETWORK_GRANTED_BY_RUN" == "1" ]]; then
+  local before="$ARTIFACT_DIR/phone-settings-before.txt" stay_on
+  [[ -f "$before" ]] || return 0
+  if grep -q 'ACCESS_LOCAL_NETWORK: granted=false' "$before"; then
     adb_device shell pm revoke "$PACKAGE" android.permission.ACCESS_LOCAL_NETWORK >/dev/null 2>&1
   fi
-  if [[ "$STAY_ON_BEFORE" == "null" ]]; then
+  stay_on="$(sed -n 's/^stay_on_while_plugged_in=//p' "$before")"
+  if [[ "$stay_on" == "null" ]]; then
     adb_device shell settings delete global stay_on_while_plugged_in >/dev/null 2>&1
-  elif [[ -n "$STAY_ON_BEFORE" ]]; then
-    adb_device shell settings put global stay_on_while_plugged_in "$STAY_ON_BEFORE" >/dev/null 2>&1
+  elif [[ -n "$stay_on" ]]; then
+    adb_device shell settings put global stay_on_while_plugged_in "$stay_on" >/dev/null 2>&1
   fi
 }
 
@@ -359,9 +360,7 @@ PRODUCTION_SNAPSHOT_TAKEN=1
 delete_e2e_stores
 
 phone_settings > "$ARTIFACT_DIR/phone-settings-before.txt"
-STAY_ON_BEFORE="$(sed -n 's/^stay_on_while_plugged_in=//p' "$ARTIFACT_DIR/phone-settings-before.txt")"
 if grep -q 'ACCESS_LOCAL_NETWORK: granted=false' "$ARTIFACT_DIR/phone-settings-before.txt"; then
-  LOCAL_NETWORK_GRANTED_BY_RUN=1
   adb_device shell pm grant "$PACKAGE" android.permission.ACCESS_LOCAL_NETWORK
 fi
 adb_device shell svc power stayon true

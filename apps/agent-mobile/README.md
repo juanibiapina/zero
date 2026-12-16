@@ -456,8 +456,8 @@ visual, auditory, tactile, or accessibility judgment.
 The Pixel must have the existing development client installed, be USB-connected,
 and appear as `model:Pixel_7` in `adb devices -l`. Rootless Podman and Maestro
 must be available, and the checkout must have a current `pnpm install`, because
-the Worker container runs on it. The command refuses a missing or non-debuggable app and never
-installs an APK. It also refuses to run while another installed app handles
+the Worker container runs on it. The command refuses a missing or
+non-debuggable app and never installs an APK. It also refuses to run while another installed app handles
 `zeroagent://` links, because Android would open a chooser over every flow;
 disable or uninstall that app first. Flows cold-start through the runner's explicit Metro link to
 `MainActivity`; launching an icon alias can restart the development client
