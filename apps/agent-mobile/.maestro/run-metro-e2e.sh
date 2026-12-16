@@ -38,6 +38,8 @@ PRODUCTION_SNAPSHOT_TAKEN=0
 METRO_PID=""
 WORKER_PID=""
 SERIAL=""
+STAY_ON_BEFORE=""
+LOCAL_NETWORK_GRANTED_BY_RUN=0
 
 mkdir -p "$ARTIFACT_DIR/maestro"
 : > "$ARTIFACT_DIR/runner.log"
@@ -94,6 +96,24 @@ launcher_alias_state() {
 }
 
 source "$MOBILE_DIR/.maestro/launcher-icon-proof.sh"
+
+phone_settings() {
+  printf 'stay_on_while_plugged_in=%s\n' \
+    "$(adb_device shell settings get global stay_on_while_plugged_in | tr -d '\r')"
+  adb_device shell dumpsys package "$PACKAGE" | tr -d '\r' \
+    | grep -m1 -o 'ACCESS_LOCAL_NETWORK: granted=[a-z]*' || true
+}
+
+restore_phone_settings() {
+  if [[ "$LOCAL_NETWORK_GRANTED_BY_RUN" == "1" ]]; then
+    adb_device shell pm revoke "$PACKAGE" android.permission.ACCESS_LOCAL_NETWORK >/dev/null 2>&1
+  fi
+  if [[ "$STAY_ON_BEFORE" == "null" ]]; then
+    adb_device shell settings delete global stay_on_while_plugged_in >/dev/null 2>&1
+  elif [[ -n "$STAY_ON_BEFORE" ]]; then
+    adb_device shell settings put global stay_on_while_plugged_in "$STAY_ON_BEFORE" >/dev/null 2>&1
+  fi
+}
 
 delete_e2e_stores() {
   local command
@@ -212,6 +232,7 @@ cleanup() {
       fi
     fi
     delete_e2e_stores
+    restore_phone_settings
     adb_device reverse --remove "tcp:$METRO_PORT" >/dev/null 2>&1 || true
     adb_device reverse --remove "tcp:$WORKER_PORT" >/dev/null 2>&1 || true
   fi
@@ -244,6 +265,16 @@ cleanup() {
       SUCCESS=0
       STAGE="dev-client identity"
       note 'The installed development client changed during the run'
+      code=1
+    fi
+  fi
+  if [[ -n "$SERIAL" && -f "$ARTIFACT_DIR/phone-settings-before.txt" ]]; then
+    phone_settings > "$ARTIFACT_DIR/phone-settings-after.txt" 2>/dev/null || true
+    if ! cmp -s "$ARTIFACT_DIR/phone-settings-before.txt" "$ARTIFACT_DIR/phone-settings-after.txt"; then
+      SUCCESS=0
+      STAGE="phone settings restoration"
+      diff -u "$ARTIFACT_DIR/phone-settings-before.txt" "$ARTIFACT_DIR/phone-settings-after.txt" \
+        >> "$ARTIFACT_DIR/runner.log" 2>&1
       code=1
     fi
   fi
@@ -309,6 +340,10 @@ if [[ -n "$link_handlers" ]]; then
   note "Another app handles zeroagent:// links and would open a chooser: $link_handlers"
   exit 1
 fi
+if [[ ! -x "$REPO_ROOT/apps/zero-api/node_modules/.bin/vite" ]]; then
+  note "The checkout has no pnpm install; run pnpm install first"
+  exit 1
+fi
 for port in "$METRO_PORT" "$WORKER_PORT"; do
   if port_is_listening "$port"; then
     note "Dedicated E2E port $port is already in use"
@@ -323,31 +358,30 @@ production_checksums > "$ARTIFACT_DIR/production-before.txt"
 PRODUCTION_SNAPSHOT_TAKEN=1
 delete_e2e_stores
 
+phone_settings > "$ARTIFACT_DIR/phone-settings-before.txt"
+STAY_ON_BEFORE="$(sed -n 's/^stay_on_while_plugged_in=//p' "$ARTIFACT_DIR/phone-settings-before.txt")"
+if grep -q 'ACCESS_LOCAL_NETWORK: granted=false' "$ARTIFACT_DIR/phone-settings-before.txt"; then
+  LOCAL_NETWORK_GRANTED_BY_RUN=1
+  adb_device shell pm grant "$PACKAGE" android.permission.ACCESS_LOCAL_NETWORK
+fi
+adb_device shell svc power stayon true
+adb_device shell input keyevent KEYCODE_WAKEUP
+adb_device shell wm dismiss-keyguard
+
 STAGE="worker startup"
 verbose "starting local Worker"
 podman run --rm --name "$CONTAINER" \
   --network host \
   -e COREPACK_HOME=/corepack \
   -v "$REPO_ROOT":/repo \
-  -v zero-release-node-modules:/repo/node_modules \
-  -v zero-release-pnpm-store:/pnpm-store \
   -v zero-e2e-corepack:/corepack \
   -v "$PERSIST_DIR":/persist \
   -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
-  -w /repo \
+  -w /repo/apps/zero-api \
   "$IMAGE" \
   bash -lc '
     set -e
     corepack enable
-    stamp=/repo/node_modules/.zero-e2e-lockfile
-    lockfile="$(sha256sum pnpm-lock.yaml | cut -d" " -f1)"
-    if [ "$(cat "$stamp" 2>/dev/null)" != "$lockfile" ] \
-      || [ ! -x apps/zero-api/node_modules/.bin/vite ]; then
-      pnpm config set store-dir /pnpm-store
-      CI=true pnpm install --frozen-lockfile
-      printf "%s\n" "$lockfile" > "$stamp"
-    fi
-    cd apps/zero-api
     ENVIRONMENT=test ZERO_WORKER_PERSIST_DIR=/persist \
       exec pnpm exec vite dev --host 0.0.0.0 --port 8787
   ' > "$ARTIFACT_DIR/worker.log" 2>&1 &

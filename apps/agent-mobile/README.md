@@ -455,7 +455,8 @@ visual, auditory, tactile, or accessibility judgment.
 
 The Pixel must have the existing development client installed, be USB-connected,
 and appear as `model:Pixel_7` in `adb devices -l`. Rootless Podman and Maestro
-must be available. The command refuses a missing or non-debuggable app and never
+must be available, and the checkout must have a current `pnpm install`, because
+the Worker container runs on it. The command refuses a missing or non-debuggable app and never
 installs an APK. It also refuses to run while another installed app handles
 `zeroagent://` links, because Android would open a chooser over every flow;
 disable or uninstall that app first. Flows cold-start through the runner's explicit Metro link to
@@ -465,25 +466,30 @@ through a second activity and crash React Native Fabric.
 `run-metro-e2e.sh` owns the full run:
 
 1. It records checksums for every non-hermetic account and guest replica file.
-2. It starts a fresh local Worker in Podman on port 8787 and headless Metro on
-   port 8082 with `EXPO_PUBLIC_HERMETIC_E2E=1`, side by side. It seeds Account B
-   with one server task.
-3. It opens the development client through USB. Before every flow, the app-owned
+2. It grants the development client `ACCESS_LOCAL_NETWORK` when it is not
+   granted, because Android 17 debug builds wait for that permission before
+   loading the bundle. It keeps the screen on and unlocked for the run, because
+   a sleeping phone pauses the app before the reset route finishes.
+3. It starts a fresh local Worker in Podman on port 8787, running on the
+   checkout's own install, and headless Metro on port 8082 with
+   `EXPO_PUBLIC_HERMETIC_E2E=1`, side by side. It seeds Account B with one
+   server task.
+4. It opens the development client through USB. Before every flow, the app-owned
    `zeroagent:///e2e-reset` route signs out fake Clerk, removes only the exact
    hermetic SQLite files, and clears only hermetic AsyncStorage keys. The route
    logs `zero-e2e: reset-done`, which the runner reads from the Metro log.
-4. After each flow it checks both fake accounts' Tasks and Projects in the
+5. After each flow it checks both fake accounts' Tasks and Projects in the
    Worker.
-5. It verifies production file checksums, launcher alias state, and installed
+6. It verifies production file checksums, launcher alias state, and installed
    package identity, then removes E2E files, reverse ports, the container, and
-   child processes.
+   child processes. It restores the permission and the stay-awake setting and
+   fails the run if either differs from before.
 
 Startup reuses two caches. The Metro cache lives in
 `~/.cache/zero-mobile-e2e/metro-<hash>`, keyed on `pnpm-lock.yaml` and the
 Metro, Babel, and app config, so a dependency or config change starts a fresh
-cache. Delete that directory to force a cold bundle. The Worker container skips
-`pnpm install` while the lockfile matches the stamp in its `node_modules`
-volume, and keeps Corepack's pnpm download in the `zero-e2e-corepack` volume.
+cache. Delete that directory to force a cold bundle. The Worker container keeps
+Corepack's pnpm download in the `zero-e2e-corepack` volume.
 
 A passing run prints one line and deletes its artifacts:
 
