@@ -184,7 +184,7 @@ print_failure() {
     printf 'FAIL: %s\n' "$STAGE" >&2
     case "$STAGE" in
       worker*) log=worker.log ;;
-      metro*|launch*|phone*) log=metro.log ;;
+      metro*|launch*|phone\ reset*) log=metro.log ;;
       *) log="" ;;
     esac
     tail -5 "$ARTIFACT_DIR/runner.log" >&2 || true
