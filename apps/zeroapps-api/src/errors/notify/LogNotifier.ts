@@ -1,7 +1,7 @@
 /**
  * LogNotifier — the only adapter shipped now.
  *
- * console.log the issue. Visible via `wrangler tail` / `bin/cflogs`. Zero
+ * console.log the issue. Visible via `cf observability tail` / `bin/cflogs`. Zero
  * config; proves the trigger logic end to end without committing to a channel.
  */
 

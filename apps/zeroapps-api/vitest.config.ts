@@ -3,7 +3,7 @@ import { cloudflareTest } from "@cloudflare/vitest-plugin";
 
 export default defineConfig({
   plugins: [
-    cloudflareTest({ wrangler: { configPath: "./wrangler.test.jsonc" } }),
+    cloudflareTest({ config: "./cloudflare.test.config.ts" }),
   ],
   test: {
     // The first test in a file pays the worker's cold start. On a 2-core CI

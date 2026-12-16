@@ -1,8 +1,8 @@
 {
   "extends": "@zero/typescript-config/worker.json",
   "compilerOptions": {
-    "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"],
+    "types": ["./.cloudflare/types/index.d.ts", "@cloudflare/vitest-plugin/types"],
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["src/**/*.ts", ".cloudflare/types/index.d.ts"]
 }

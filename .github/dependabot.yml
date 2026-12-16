@@ -39,10 +39,10 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
-      # @cloudflare/vite-plugin requires a matching wrangler, so these move
-      # together.
+      # @cloudflare/vite-plugin and cf share Cloudflare's config and deploy
+      # packages, so these move together.
       cloudflare:
-        patterns: ["wrangler", "@cloudflare/*"]
+        patterns: ["cf", "@cloudflare/*"]
       # The TaskDO replica depends on TanStack DB behavior; review these alone.
       tanstack:
         patterns: ["@tanstack/*"]
@@ -51,7 +51,7 @@ updates:
       # groups above must be excluded here explicitly.
       minor-and-patch:
         update-types: [minor, patch]
-        exclude-patterns: ["wrangler", "@cloudflare/*", "@tanstack/*"]
+        exclude-patterns: ["cf", "@cloudflare/*", "@tanstack/*"]
     open-pull-requests-limit: 10
 
   - package-ecosystem: github-actions

@@ -48,8 +48,8 @@ tests and the mobile e2e harness cannot write into the production issue list.
   `zero-api/development` at `apps/zero-api/.dev.vars`, for as long as
   the dev server runs.
 - Production: `ENVIRONMENT=production` lives in ZeroVault `zero-api/production`
-  and reaches the Worker through `bin/sync-secrets-to-cloudflare`. It is listed
-  in `secrets.required` in `apps/zero-api/wrangler.jsonc`, so a deploy without
+  and reaches the Worker through `bin/sync-secrets-to-cloudflare`. It is declared
+  with `bindings.secret()` in `apps/zero-api/cloudflare.config.ts`, so a deploy without
   it fails instead of silently going quiet. **Run the sync before deploying** a
   change that adds it.
 

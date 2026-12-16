@@ -5,7 +5,7 @@
 // `executionCtx.waitUntil` from an HTTP handler without ever disturbing the
 // caller's error path.
 //
-// ZERO_API_KEY is a required secret (see wrangler.jsonc secrets.required):
+// ZERO_API_KEY is a required secret (see bindings.secret() in cloudflare.config.ts):
 // the same `zv_` org key that unlocks ZeroVault also authorizes ZeroErrors
 // ingest, since both validate against the shared APIKEYS store. There is no
 // missing-key branch here — a missing key is a deploy-time failure, not a

@@ -81,7 +81,7 @@ Sets up Hono and the middleware stack:
 3. **Clerk middleware + auth guard** — for everything else under `/api/*`.
    The guard verifies the Clerk JWT and stashes `userId` on the Hono context.
    Exception: under `ENVIRONMENT=test` (the hermetic Pixel E2E Worker,
-   `wrangler.e2e.jsonc`) the guard skips Clerk and trusts the bearer as the
+   started with `ENVIRONMENT=test`) the guard skips Clerk and trusts the bearer as the
    `userId`. Production and development never set `ENVIRONMENT=test`, so this
    branch is inert there. See `apps/agent-mobile/README.md` ("End-to-end tests").
 

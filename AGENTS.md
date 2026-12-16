@@ -6,7 +6,7 @@ During development, use `gob run bin/ci` to run all necessary checks including b
 
 **Mobile (`apps/agent-mobile`):** unit tests, lint, and typecheck run in the Turbo pipeline like the other packages. On the `mini` host (2 CPUs, 7.6 GB RAM) these checks are cheap in isolation but crawl 10-50x when they compete for memory: stop Metro and any local `gradlew`/`eas build --local` before running them, prefer EAS cloud builds, and use `jest --runInBand` / `turbo --concurrency=1`. See the "Run checks on a starved box" section of `apps/agent-mobile/README.md`. Test mobile behavior in Jest at the module interface by default. `pnpm --filter @zero/agent-mobile e2e:pixel` runs the two critical phone flows in `.maestro/critical/`: native persistence across restart, account binding and sync with the Worker, and native medicine notifications. Change one of those flows only when a change touches its seam and Jest cannot prove the behavior; do not add a third default flow without recording the decision in `apps/agent-mobile/README.md`. A passing run prints one `PASS` line; a failing run prints the flow, the failed step, a screenshot path, and the artifact directory. Use manual Metro inspection with screenshots for visual, auditory, tactile, or accessibility judgment. See `apps/agent-mobile/README.md`.
 
-**Local `workerd` limitation:** on dev boxes where the host `workerd` binary can't start (e.g. NixOS), no local Worker runtime can start (the API Workers' `vite dev`, `wrangler dev`, `dev:worker`), including asset-only ones like `apps/zeroapps-landing` (observed: `write EPIPE` then "NixOS cannot run dynamically linked executables"). The `e2e:pixel` harness is the supported exception: it runs the Task Worker inside rootless Podman. `gob run bin/ci` still can't run whole-repo because it boots host `workerd`. For other changes, verify the touched package directly, e.g. `pnpm --filter @zero/api run test`, plus `pnpm --filter @zero/api run lint` and `pnpm --filter @zero/api run typecheck`. GitHub Actions CI runs lint, typecheck, build, package tests, and the deploy dry-run.
+**Local `workerd` limitation:** on dev boxes where the host `workerd` binary can't start (e.g. NixOS), no local Worker runtime can start (the code Workers' `vite dev`, the sites' `dev:worker`), including asset-only ones like `apps/zeroapps-landing` (observed: `write EPIPE` then "NixOS cannot run dynamically linked executables"). The `e2e:pixel` harness is the supported exception: it runs the Task Worker inside rootless Podman. `gob run bin/ci` still can't run whole-repo because it boots host `workerd`. For other changes, verify the touched package directly, e.g. `pnpm --filter @zero/api run test`, plus `pnpm --filter @zero/api run lint` and `pnpm --filter @zero/api run typecheck`. GitHub Actions CI runs lint, typecheck, build, package tests, and the deploy dry-run.
 
 **Vitest on `mini`:** vitest and vite crash with `SIGILL` (exit 132) on `mini`, because rolldown's native x64 binding needs CPU instructions its Celeron G3900 lacks. Install rolldown's WebAssembly binding outside the repo, matching the `rolldown@` version in `pnpm-lock.yaml`: `mkdir -p /tmp/rolldown-wasi && cd /tmp/rolldown-wasi && npm init -y && npm install --cpu=wasm32 --force @rolldown/binding-wasm32-wasi@<version>`. Then prefix vitest runs with `NAPI_RS_FORCE_WASI=true NODE_PATH=/tmp/rolldown-wasi/node_modules`, e.g. `NAPI_RS_FORCE_WASI=true NODE_PATH=/tmp/rolldown-wasi/node_modules pnpm --filter @zero/agent-core run test`. Mobile Jest does not use rolldown and needs none of this.
 
@@ -66,21 +66,22 @@ package: scope + "-" + package name (`@zeroapps/api` deploys `zeroapps-api`),
 and its folder is `apps/<Worker name>`.
 
 - `zero-api` (todo API) — build `pnpm turbo run build --filter=@zero/api`, deploy `pnpm -F @zero/api run deploy`
-- `zero-web` (todo web app, `zero.juanibiapina.dev`) — build `pnpm turbo run build --filter=@zero/web`, deploy `pnpm -F @zero/web run deploy`. `@zero/web` takes `wrangler` from the workspace root: declaring it in the package changes a `utf-8-validate` peer variant, which installs a second `tinybase` copy and breaks the replica tests.
+- `zero-web` (todo web app, `zero.juanibiapina.dev`) — build `pnpm turbo run build --filter=@zero/web`, deploy `pnpm -F @zero/web run deploy`. A second `tinybase` copy in `pnpm-lock.yaml` breaks the replica tests: declaring `wrangler` in `@zero/web` once did it through a `utf-8-validate` peer variant, so check that the lockfile keeps its two `tinybase@10.1.0` entries after changing `@zero/web`'s dev dependencies, `cf` included.
 - `zeroapps-api` (Vault + Errors API) — build `pnpm turbo run build --filter=@zeroapps/api`, deploy `pnpm -F @zeroapps/api run deploy`
 - `zeroapps-dashboard-web` (dashboard SPA, `dash.zeroapps.dev`) — build `pnpm turbo run build --filter=@zeroapps/dashboard-web`, deploy `pnpm -F @zeroapps/dashboard-web run deploy`
 - `zeroapps-landing` (landing site, `zeroapps.dev`) — build `pnpm -F @zeroapps/landing run build`, deploy `pnpm -F @zeroapps/landing run deploy`
 - `zeroapps-docs` (docs site, `docs.zeroapps.dev`) — build `pnpm -F @zeroapps/docs run build`, deploy `pnpm -F @zeroapps/docs run deploy`
 - `zeroapps-emoji` (public emoji suggester, `emoji.zeroapps.dev`) — build `pnpm turbo run build --filter=@zeroapps/emoji`, deploy `pnpm -F @zeroapps/emoji run deploy`. Needs `TYPESAFE_API_KEY` from the `zeroapps-emoji` ZeroVault project, set with `bin/sync-secrets-to-cloudflare`.
 
-Every connector scopes the build to its own package. The API Workers build
+Every connector scopes the build to its own package. Each Worker's only config
+is its `cloudflare.config.ts`, and the `cf` CLI deploys it. The code Workers build
 with Vite and the Cloudflare Vite plugin, and the deploy commands ship that
-output; see `docs/workers-ops.md` (API Workers build with Vite). A web Worker's
+output; see `docs/workers-ops.md` (Workers build with Vite, cf deploys). A web Worker's
 connector carries the `VITE_*` build variables its bundle needs; `bin/check-build-vars`
 compares them with ZeroVault.
 
 The `zeroapps-landing` connector was attached 2026-07-26; before that, landing was
-deployed only via manual `wrangler deploy` (it had been bootstrapped that way and
+deployed only via a manual Wrangler deploy (it had been bootstrapped that way and
 never wired into Workers Builds). See `https://github.com/juanibiapina/zero/blob/574911e0df656ba5923198819c9ec5d061f623c6/docs/plans/workers-builds-investigation.md`.
 
 ### Per-trigger deploy commands
@@ -91,26 +92,27 @@ trigger only uploads a version for branch pushes.
 
 | Worker | default branch (`main`) | non-production branches |
 |---|---|---|
-| `zero-api` | `pnpm -F @zero/api run deploy` | `pnpm -F @zero/api exec wrangler versions upload` |
-| `zero-web` | `pnpm -F @zero/web run deploy` | `pnpm -F @zero/web exec wrangler versions upload` |
+| `zero-api` | `pnpm -F @zero/api run deploy` | `pnpm -F @zero/api exec cf workers versions create --prebuilt` |
+| `zero-web` | `pnpm -F @zero/web run deploy` | `pnpm -F @zero/web exec cf workers versions create dist` |
 | `zeroapps-api` | `pnpm -F @zeroapps/api run deploy` | none (no preview trigger) |
-| `zeroapps-dashboard-web` | `pnpm -F @zeroapps/dashboard-web run deploy` | `pnpm -F @zeroapps/dashboard-web exec wrangler versions upload` |
-| `zeroapps-landing` | `pnpm -F @zeroapps/landing run deploy` | `pnpm -F @zeroapps/landing exec wrangler versions upload` |
-| `zeroapps-docs` | `pnpm -F @zeroapps/docs run deploy` | `pnpm -F @zeroapps/docs exec wrangler versions upload` |
-| `zeroapps-emoji` | `pnpm -F @zeroapps/emoji run deploy` | `pnpm -F @zeroapps/emoji exec wrangler versions upload` |
+| `zeroapps-dashboard-web` | `pnpm -F @zeroapps/dashboard-web run deploy` | `pnpm -F @zeroapps/dashboard-web exec cf workers versions create dist` |
+| `zeroapps-landing` | `pnpm -F @zeroapps/landing run deploy` | `pnpm -F @zeroapps/landing exec cf workers versions create dist` |
+| `zeroapps-docs` | `pnpm -F @zeroapps/docs run deploy` | `pnpm -F @zeroapps/docs exec cf workers versions create dist` |
+| `zeroapps-emoji` | `pnpm -F @zeroapps/emoji run deploy` | `pnpm -F @zeroapps/emoji exec cf workers versions create --prebuilt` |
 
 Rules, each learned from a real breakage (2026-07-28):
 
-- A preview trigger runs `pnpm -F <pkg> exec wrangler versions upload`, never
-  `run deploy`. The `deploy` script is `wrangler deploy`, which creates a
+- A preview trigger runs `pnpm -F <pkg> exec cf workers versions create`, never
+  `run deploy`. The `deploy` script is `cf deploy`, which creates a
   version **and** routes 100% of traffic to it, so a branch push would land on
-  production. `versions upload` creates a version that no deployment routes.
+  production. `versions create` creates a version that no deployment routes.
+  Code Workers pass `--prebuilt` to ship the build's `.cloudflare/output`;
+  assets-only Workers pass `dist`.
 - Always scope the command to the package with `pnpm -F <pkg>`. A bare
-  `npx wrangler versions upload` runs at the repo root, where there is no
-  `wrangler.jsonc`, and fails with `Missing entry-point to Worker script or to
-  assets directory`. That is what broke every `zeroapps-docs` branch build between
-  2026-07-27 and 2026-07-28. `pnpm -F` also runs the repo-pinned wrangler
-  instead of letting `npx` fetch the latest.
+  `npx cf workers versions create` runs at the repo root, where there is no
+  Worker config, and fails. The Wrangler equivalent is what broke every
+  `zeroapps-docs` branch build between 2026-07-27 and 2026-07-28. `pnpm -F` also
+  runs the repo-pinned `cf` instead of letting `npx` fetch the latest.
 - Check the package name. `pnpm -F` exits 0 when the filter matches nothing, so
   a typo is a silent no-op that reports a green build: `zero-api`'s preview
   trigger once named a package that did not exist for months and logged
@@ -235,7 +237,7 @@ Expected dev ports:
 | docs | 8796 (Workers Assets) | n/a | 5182 |
 | emoji | 5184 (page and API on one Vite server) | 9234 | 5184 |
 
-`pnpm --filter @zeroapps/landing run dev:worker` serves the landing site's built `apps/zeroapps-landing/dist` directory through Workers Assets.
+`pnpm --filter @zeroapps/landing run dev:worker` serves the landing site's built `apps/zeroapps-landing/dist` directory through Workers Assets: `cf deploy dist --dry-run` writes the Build Output, and the Cloudflare Vite plugin's preview server (`vite.preview.config.ts`) serves it. `@zeroapps/docs` does the same on 8796.
 
 The worker follows a layered architecture: Entry Point → App → Routes → Durable Objects. See `docs/framework.md` and `docs/design.md`.
 
@@ -247,10 +249,10 @@ issues in project `zero-agent` (`dash.zeroapps.dev/errors`). See
 Object resets never do.
 
 ```bash
-gob add pnpm --dir apps/zero-api exec wrangler tail
+gob add pnpm --dir apps/zero-api exec cf observability tail --worker zero-api
 ```
 
-`wrangler tail` streams live only, so it cannot see a past incident, and on this
+`cf observability tail` streams live only, so it cannot see a past incident, and on this
 box it has produced no output even for a request that returned 200 — always run a
 positive control (hit the Worker yourself) before reading silence as "no traffic".
 
@@ -294,7 +296,7 @@ Then start the dev server again with `pnpm turbo dev`.
 
 ## Secrets
 
-When you need to manage secrets (environment variables, API keys, etc.), refer to `docs/secrets.md` for instructions on how to use ZeroVault. No secret is written to disk: `zero vault run -p <project> -e <env> -- <command>` gives a command its secrets, and `--mount <path>` serves them through a named pipe for tools that read a dotenv file (`wrangler` reading `.dev.vars`). The CLI runs via `pnpm dlx @zeroapps/cli@0.7.0` and needs only the `ZERO_API_KEY` env var; `ZERO_API_URL` is optional and defaults to `https://api.zeroapps.dev` (set it only to target another instance). It is a bare origin: the CLI appends `/vault/v1` or `/errors/v1` itself, so a `/vault` suffix left over from the `zv` era produces 404s.
+When you need to manage secrets (environment variables, API keys, etc.), refer to `docs/secrets.md` for instructions on how to use ZeroVault. No secret is written to disk: `zero vault run -p <project> -e <env> -- <command>` gives a command its secrets, and `--mount <path>` serves them through a named pipe for tools that read a dotenv file (the Cloudflare Vite plugin reading `.dev.vars`). The CLI runs via `pnpm dlx @zeroapps/cli@0.7.0` and needs only the `ZERO_API_KEY` env var; `ZERO_API_URL` is optional and defaults to `https://api.zeroapps.dev` (set it only to target another instance). It is a bare origin: the CLI appends `/vault/v1` or `/errors/v1` itself, so a `/vault` suffix left over from the `zv` era produces 404s.
 
 ZeroVault projects (each with `development` and `production` environments):
 - `zero-api` — Worker backend secrets

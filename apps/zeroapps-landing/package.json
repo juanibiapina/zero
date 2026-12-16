@@ -5,20 +5,22 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev --port 5180",
-    "dev:worker": "wrangler dev --port 8794",
+    "dev:worker": "cf deploy dist --dry-run && vite preview --config vite.preview.config.ts --port 8794",
     "build": "astro build",
     "lint": "eslint .",
     "typecheck": "astro check",
-    "deploy": "wrangler deploy"
+    "deploy": "cf deploy dist"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@zero/eslint-config": "workspace:*",
     "astro": "^7.5.0",
+    "cf": "^1.1.0",
     "eslint": "10.14.0",
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "typescript": "6.0.3",
-    "wrangler": "^4.173.1"
+    "vite": "8.4.2"
   }
 }

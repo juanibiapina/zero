@@ -41,17 +41,19 @@ The two Worker `dev` scripts use `--mount`:
 zero vault run -p zero-api -e development --mount .dev.vars -- vite dev
 ```
 
-That serves `.dev.vars` through a named pipe. The Cloudflare Vite plugin reads
-it through Wrangler's own reader, so Wrangler's rules apply. Do not replace it
-with plain environment variables. Wrangler treats the two routes differently:
+That serves `.dev.vars` through a named pipe, which the Cloudflare Vite plugin
+reads like a file. Do not replace it with plain environment variables. The
+plugin resolves local secrets in this order:
 
-1. If a real `.dev.vars` file exists, Wrangler reads it and ignores everything
-   else. A stale file therefore wins silently. Delete it.
-2. With no `.dev.vars`, Wrangler copies the **whole host environment** into the
-   Worker's bindings whenever the config declares `secrets`. A variable exported
-   in your shell, such as `CLERK_SECRET_KEY`, would override the vault value.
-3. On that route Wrangler also drops any key that is not listed in `vars` or
-   `secrets.required`, with no error.
+1. The first file that exists among `.dev.vars.development` and `.dev.vars` is
+   used, and nothing else is read. A stale file therefore wins silently, and a
+   stray `.dev.vars.development` beats the vault pipe. Delete it.
+2. With neither file, `.env`, `.env.local`, `.env.development`,
+   `.env.development.local` and then the **host environment** fill the declared
+   secrets. A variable exported in your shell, such as `CLERK_SECRET_KEY`, would
+   override the vault value.
+3. On that route the plugin drops any key that the Worker does not declare in
+   `cloudflare.config.ts`, with no error.
 
 The mount avoids all three.
 
@@ -79,7 +81,7 @@ bin/sync-secrets-to-cloudflare
 ```
 
 That pushes `zero-api` and `zerovault` production secrets to the two Workers
-through `wrangler secret bulk`, piping JSON with no file in between.
+through `cf workers secrets bulk-edit`, piping JSON with no file in between.
 
 ## CI
 

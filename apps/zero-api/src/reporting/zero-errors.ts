@@ -32,8 +32,8 @@ export interface ReportEnv {
   ZERO_API_KEY: string;
   // Only "production" reports. Local dev and tests must never write into the
   // production issue list. `.dev.vars` sets "development"; the deployed Worker
-  // gets "production" from its secret (declared in wrangler.jsonc's
-  // secrets.required, so a deploy without it fails loud).
+  // gets "production" from its secret (declared with bindings.secret() in
+  // cloudflare.config.ts, so a deploy without it fails loud).
   ENVIRONMENT?: string;
 }
 

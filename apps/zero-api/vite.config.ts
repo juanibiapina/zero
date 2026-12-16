@@ -18,27 +18,14 @@ export const parseOnlyMermaid = {
   dompurify: fileURLToPath(new URL("./src/prompts/dompurify-parse-only.ts", import.meta.url)),
 };
 
-const noSecretsInDist = (): Plugin => ({
-  name: "no-secrets-in-dist",
-  generateBundle: {
-    order: "post",
-    handler(_options, bundle) {
-      delete bundle[".dev.vars"];
-    },
-  },
-});
-
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [
-    textImports(),
-    cloudflare(
-      mode === "test"
-        ? { configPath: "./wrangler.test.jsonc", inspectorPort: 9233 }
-        : { configPath: "./wrangler.jsonc", inspectorPort: 9232 },
-    ),
-    noSecretsInDist(),
+    cloudflare({
+      inspectorPort: 9232,
+      persistState: process.env.ZERO_WORKER_PERSIST_DIR ? { path: process.env.ZERO_WORKER_PERSIST_DIR } : true,
+    }),
   ],
   resolve: { alias: parseOnlyMermaid },
   build: { sourcemap: true },
   server: { port: 8790, strictPort: true, watch: { ignored: ["**/.dev.vars"] } },
-}));
+});
