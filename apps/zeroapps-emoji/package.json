@@ -13,20 +13,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/fraunces": "^5.3.1",
     "@zeroapps/emoji-suggest": "workspace:*",
     "@zeroapps/typesafe": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.1",
-    "@cloudflare/workers-types": "^5.20261203.1",
-    "@types/node": "^26.6.11",
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/node": "^26.6.12",
     "@zero/eslint-config": "workspace:*",
     "@zero/typescript-config": "workspace:*",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.173.1"
   }
 }

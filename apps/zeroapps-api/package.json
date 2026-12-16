@@ -14,25 +14,25 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@clerk/backend": "^3.36.0",
-    "@clerk/hono": "^1.0.2",
+    "@clerk/backend": "^3.38.0",
+    "@clerk/hono": "^1.0.4",
     "@zero/auth": "workspace:*",
     "@zero/errors-core": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
-    "hono": "^4.13.23",
+    "hono": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.1",
-    "@cloudflare/vitest-plugin": "1.10.4",
-    "@cloudflare/workers-types": "^5.20261203.1",
-    "@types/node": "^26.6.11",
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vitest-plugin": "1.11.3",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/node": "^26.6.12",
     "@zero/eslint-config": "workspace:*",
     "@zero/typescript-config": "workspace:*",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.173.1"
   }
 }

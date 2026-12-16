@@ -55,7 +55,7 @@ describe("requestOidcToken", () => {
       requestOidcToken(
         actionsEnvironment(ACTIONS_ENV)!,
         "https://api.zeroapps.dev",
-        fetchImpl as unknown as typeof fetch,
+        fetchImpl,
       ),
     ).rejects.toThrow(/id-token: write|403/);
   });
@@ -108,7 +108,7 @@ describe("exchangeCiToken", () => {
     await expect(
       exchangeCiToken(
         { baseUrl: "https://api.zeroapps.dev", oidcToken: "oidc.jwt" },
-        fetchImpl as unknown as typeof fetch,
+        fetchImpl,
       ),
     ).rejects.toThrow(/not trusted.*zero ci trust add/);
   });
@@ -120,7 +120,7 @@ describe("exchangeCiToken", () => {
     await expect(
       exchangeCiToken(
         { baseUrl: "https://api.zeroapps.dev", oidcToken: "oidc.jwt" },
-        fetchImpl as unknown as typeof fetch,
+        fetchImpl,
       ),
     ).rejects.toThrow(/--owner-id 42 --repo-id 777/);
   });

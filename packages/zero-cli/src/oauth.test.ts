@@ -142,7 +142,7 @@ describe("exchangeCode", () => {
           verifier: "v",
           redirectUri: "http://127.0.0.1:8976/callback",
         },
-        fetchImpl as unknown as typeof fetch,
+        fetchImpl,
       ),
     ).rejects.toThrow(/code is expired/);
   });
@@ -241,6 +241,6 @@ describe("revokeLogin", () => {
   it("does not throw when the server refuses, since logout must still clear local state", async () => {
     const fetchImpl = () => Promise.reject(new Error("offline"));
 
-    await expect(revokeLogin(login(), fetchImpl as unknown as typeof fetch)).resolves.toBeUndefined();
+    await expect(revokeLogin(login(), fetchImpl)).resolves.toBeUndefined();
   });
 });
