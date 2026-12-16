@@ -32,8 +32,8 @@ ship that output.
   pipe changes it, which loops forever. `server.watch.ignored` lists
   `**/.dev.vars`. The plugin never copies `.dev.vars` into the build output.
 - **`.sql` imports ship as text modules.** The plugin handles them itself.
-  `zero-api`'s `vite.config.ts` still exports the `text-imports` plugin, for
-  `vitest.config.ts` only. `src/text-modules.d.ts` types them.
+  `zero-api`'s `vitest.config.ts` inlines them with its own `text-imports`
+  plugin, and `src/text-modules.d.ts` types them.
 - **Dynamic imports become separate modules.** Vite splits them into chunks under
   `bundle/assets/`, and `cf` uploads each as an ES module with its source map.
 - **`dev` runs `vite dev`.** Port and inspector port live in `vite.config.ts`

@@ -1,18 +1,6 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { defineConfig, type Plugin } from "vite";
-
-export const textImports = (): Plugin => ({
-  name: "text-imports",
-  enforce: "pre",
-  load(id) {
-    const path = id.split("?")[0];
-    if (path.endsWith(".sql")) {
-      return `export default ${JSON.stringify(readFileSync(path, "utf8"))};`;
-    }
-  },
-});
+import { defineConfig } from "vite";
 
 export const parseOnlyMermaid = {
   dompurify: fileURLToPath(new URL("./src/prompts/dompurify-parse-only.ts", import.meta.url)),
