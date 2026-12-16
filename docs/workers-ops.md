@@ -128,8 +128,9 @@ deploy.
 - **Add a class** with a new `exports` entry. **Delete a class** with
   `state: "deleted"`; that deletes its data. A class whose namespace exists but
   has no entry is an error, not a deletion.
-- **A version upload cannot change the class set.** Create, delete, rename or
-  transfer a class with `cf deploy`. A branch whose `exports` change the class
+- **Change the class set with `cf deploy`, not a version upload.** Cloudflare
+  requires a deploy for a version that creates, deletes, renames or transfers a
+  class. A branch whose `exports` change the class
   set may get a red **Workers Builds** check on its PR from the preview trigger's
   `cf workers versions create`; the same commit deploys on `main`, where the
   default-branch trigger runs `cf deploy`. Do not "fix" it by switching the

@@ -1,7 +1,7 @@
 import base from "@zero/eslint-config";
 
 export default [
-  { ignores: [".wrangler/**", ".cloudflare/**", "cloudflare.config.ts", "cloudflare.test.config.ts"] },
+  { ignores: [".wrangler/**", ".cloudflare/**", "cloudflare.config.ts"] },
   ...base,
   {
     // Tests run under @cloudflare/vitest-plugin. A monorepo-hoisted `@types/jsdom`
