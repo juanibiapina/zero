@@ -237,6 +237,9 @@ importers:
 
   apps/zero-api:
     dependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.1.1
+        version: 4.1.1
       '@clerk/backend':
         specifier: ^3.38.0
         version: 3.39.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -12359,8 +12362,7 @@ snapshots:
     dependencies:
       fontkitten: 1.0.3
 
-  '@cfworker/json-schema@4.1.1':
-    optional: true
+  '@cfworker/json-schema@4.1.1': {}
 
   '@clack/core@1.6.0':
     dependencies:

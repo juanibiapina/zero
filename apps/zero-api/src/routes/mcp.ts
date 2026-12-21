@@ -6,6 +6,7 @@ import {
 } from "@clerk/mcp-tools/hono";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { todoOperations, type OperationOutcome } from "@zero/agent-core/operations";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 
@@ -30,8 +31,15 @@ function toolResult(outcome: OperationOutcome) {
   return { content: [{ type: "text" as const, text }], ...structured };
 }
 
+// Shared by every request's server: without it each McpServer builds its own
+// Ajv instance, which costs Worker CPU on every MCP request.
+const jsonSchemaValidator = new CfWorkerJsonSchemaValidator();
+
 function createTodoMcpServer(env: Env, userId: string, resolveToday: ResolveToday): McpServer {
-  const server = new McpServer({ name: "zero-todo", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer(
+    { name: "zero-todo", version: "1.0.0" },
+    { instructions: INSTRUCTIONS, jsonSchemaValidator },
+  );
   for (const operation of todoOperations) {
     server.registerTool(operation.name, {
       title: operation.title,

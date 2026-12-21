@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.1.1",
     "@clerk/backend": "^3.38.0",
     "@clerk/hono": "^1.0.4",
     "@clerk/mcp-tools": "^1.0.0",
