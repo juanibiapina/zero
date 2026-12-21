@@ -131,6 +131,17 @@ describe("canonical TinyBase todo model", () => {
     expect(model.removeTaskBlocker("b", { kind: "project", projectId: "p" })).toMatchObject({ ok: true, changed: false });
   });
 
+  it("puts back a blocker whose target closed meanwhile, as Undo of a removal does", () => {
+    const { model } = setup();
+    model.createTask({ id: "a", text: "A" });
+    model.createTask({ id: "b", text: "B", blockers: [{ kind: "task", taskId: "a" }] });
+    model.removeTaskBlocker("b", { kind: "task", taskId: "a" });
+    model.completeTask("a");
+    expect(model.updateTask("b", { blockers: [{ kind: "task", taskId: "a" }] })).toMatchObject({ ok: true });
+    expect(model.getTask("b")?.blockers).toEqual([{ kind: "task", taskId: "a" }]);
+    expect(model.addTaskBlocker("b", { kind: "task", taskId: "gone" })).toEqual({ ok: false, conflict: "missing-blocker" });
+  });
+
   it("refuses moving a Task into a Project its blockers lead back to", () => {
     const { model } = setup();
     addProjects(model, "p", "q");

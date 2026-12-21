@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, RefreshControl, SectionList, View } from 'react-native';
 
 import { useQuickAdd } from '@/components/quick-add-composer';
+import { ReleaseTint } from '@/components/release-tint';
 import { ScreenHeader } from '@/components/screen-header';
 import { useTaskDetail } from '@/components/task-detail';
 import { CheckCircle, ListRow } from '@/components/ui/list-row';
@@ -46,6 +47,7 @@ function UpcomingRow({
 }) {
   return (
     <ListRow
+      background={<ReleaseTint id={item.id} />}
       leading={
         <CheckCircle label={`Complete "${item.text}"`} onPress={() => onComplete(item)} dashed={blockedCaption != null} />
       }

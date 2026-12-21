@@ -30,7 +30,7 @@ import { useResolveClassNames } from 'uniwind';
 import { ChecklistDivider, ChecklistPressable, ReorderableChecklist } from '@/components/reorderable-checklist';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
-import { useReleaseFlash } from '@/lib/release-flash';
+import { ReleaseTint } from '@/components/release-tint';
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const SWIPE_THRESHOLD = 140;
@@ -70,8 +70,6 @@ function TaskRow({
   const x = useSharedValue(0);
   const startX = useSharedValue(0);
   const surfaceStyle = useResolveClassNames('bg-background');
-  const flash = useReleaseFlash(item.id);
-  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.get() }));
 
   const pan = useMemo(
     () =>
@@ -145,12 +143,7 @@ function TaskRow({
         </View>
         <GestureDetector gesture={pan}>
           <Animated.View style={[surfaceStyle, rowStyle]}>
-            <Animated.View
-              pointerEvents="none"
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFill, flashStyle]}
-              className="bg-accent-soft"
-            />
+            <ReleaseTint id={item.id} />
             <ChecklistPressable
               dashed={presentation.blocked}
               accessibilityLabel={

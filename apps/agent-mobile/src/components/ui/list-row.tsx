@@ -45,7 +45,10 @@ export function ListRow({
   accessibilityActions,
   onAccessibilityAction,
   className,
+  background,
 }: {
+  // Drawn behind the row's content, over its opaque background.
+  background?: ReactNode;
   leading?: ReactNode;
   children: ReactNode;
   trailing?: ReactNode;
@@ -63,6 +66,7 @@ export function ListRow({
       {/* Keeps the Android-only string token available to useColor without
           affecting layout or appearance. */}
       <View className="hidden bg-ripple" />
+      {background}
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={accessibilityLabel}

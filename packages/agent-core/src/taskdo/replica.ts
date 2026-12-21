@@ -82,12 +82,11 @@ export type TodoProjects = {
 export type WaitForTarget = { conditionId: string } | { text: string };
 
 export type TodoWaits = {
+  // Read-only: it holds open conditions only, so every write goes through the
+  // model. A collection update of a resolved row would throw.
   collection: Collection<WaitingCondition, string>;
-  // The collection holds open conditions only, so resolving and reopening go
-  // through the model: a collection update of a resolved row would throw.
   resolve: (id: string) => Promise<void>;
   reopen: (id: string) => Promise<void>;
-  remove: (id: string) => Transaction;
   // Makes the Tasks wait for the condition, creating it from text, or creates
   // newTask in projectId waiting for it. undoWaitFor takes back exactly that.
   waitFor: (target: WaitForTarget, taskIds: string[], newTask?: { text: string; projectId: string }) => Promise<WaitForResult>;
@@ -403,22 +402,6 @@ export function createTaskdoReplica({
     queryKey: keys.conditions,
     queryFn: async () => snapshot.conditions,
     getKey: (condition: WaitingCondition) => condition.id,
-    onInsert: ({ transaction, collection }) => settleInOrder(collection, async () => {
-      for (const mutation of transaction.mutations) await write(() => {
-        const condition = mutation.modified;
-        const result = model.createWaiting(condition.id, condition.text, condition.createdAt);
-        if (!result.ok) conditionError(result.conflict);
-      });
-    }),
-    onUpdate: ({ transaction, collection }) => settleInOrder(collection, async () => {
-      for (const mutation of transaction.mutations) await write(() => {
-        const result = model.setConditionResolvedAt(mutation.modified.id, mutation.modified.resolvedAt);
-        if (!result.ok) conditionError(result.conflict);
-      });
-    }),
-    onDelete: ({ transaction, collection }) => settleInOrder(collection, async () => {
-      for (const mutation of transaction.mutations) await write(() => { model.deleteCondition(mutation.original.id); });
-    }),
   }));
 
   collections = [tasks, projects, waits];
@@ -481,7 +464,6 @@ export function createTaskdoReplica({
       const result = model.setConditionResolvedAt(id, null);
       if (!result.ok) conditionError(result.conflict);
     }),
-    remove: (id) => waits.delete(id),
     async waitFor(target, taskIds, newTask) {
       let created!: WaitForResult;
       await write(() => {

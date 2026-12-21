@@ -18,7 +18,7 @@ import { useProjectSuggestion } from "@/lib/project-suggestion";
 export type TodoAddKind = "task" | "project" | "shopping";
 const LABELS: Record<TodoAddKind, string> = { task: "Task", project: "Project", shopping: "Shopping" };
 
-export function TodoComposer({ replica, home = false, projectId: contextProjectId = null, initialKind = "task", kinds: kindsOverride, onCreated, onDraftChange }: {
+export function TodoComposer({ replica, home = false, projectId: contextProjectId = null, initialKind = "task", kinds: kindsOverride, onCreated, onDraftChange, onChained }: {
   replica: TaskdoReplica;
   home?: boolean;
   projectId?: string | null;
@@ -26,6 +26,8 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
   kinds?: TodoAddKind[];
   onCreated?: () => void;
   onDraftChange?: (hasDraft: boolean) => void;
+  // "Then" added a Task and kept the composer open for the next one.
+  onChained?: () => void;
 }) {
   const { authenticatedFeatures = true, saveLocal } = useTodoData();
   const navigate = useNavigate();
@@ -115,6 +117,7 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
           const id = String(tx.mutations[0]?.key);
           await persist(tx);
           setAdded((current) => [...current, { id, text: title, chained: blockers.length > 0 }]);
+          onChained?.();
           reset();
           input.current?.focus();
           return;
@@ -187,14 +190,16 @@ export function useTodoAdd({ replica, projectId, initialKind = "project" }: { re
   const [kind, setKind] = useState<TodoAddKind | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Once "Then" has added Tasks, closing finishes the session instead of cancelling it.
+  const [chained, setChained] = useState(false);
   const close = () => { if (hasDraft) setConfirmDiscard(true); else setKind(null); };
   const discard = () => { setKind(null); setHasDraft(false); setConfirmDiscard(false); };
   return {
-    open: (value: TodoAddKind = initialKind) => setKind(value),
+    open: (value: TodoAddKind = initialKind) => { setChained(false); setKind(value); },
     composer: <>
       <Sheet open={kind != null} onClose={close} title={kind ? `Add ${LABELS[kind].toLowerCase()}` : "Add"}>
-        {kind ? <TodoComposer key={`${projectId}-${kind}`} replica={replica} projectId={projectId} initialKind={kind} onDraftChange={setHasDraft} onCreated={discard} /> : null}
-        <div className="mt-4 flex justify-end"><Button variant="ghost" onClick={close}>Cancel</Button></div>
+        {kind ? <TodoComposer key={`${projectId}-${kind}`} replica={replica} projectId={projectId} initialKind={kind} onDraftChange={setHasDraft} onCreated={discard} onChained={() => setChained(true)} /> : null}
+        <div className="mt-4 flex justify-end"><Button variant="ghost" onClick={close}>{chained ? "Done" : "Cancel"}</Button></div>
       </Sheet>
       <Sheet open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Discard draft?">
         <p>Your draft will be cleared.</p>

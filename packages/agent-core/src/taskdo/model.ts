@@ -342,13 +342,13 @@ export class TodoModel {
   // Checks the entries the Task does not hold yet, one after another, so two
   // new entries cannot form a loop between them.
   private refuseBlockers(task: { id: string; parent: TaskParent | null; blockers: TaskBlocker[] },
-    next: readonly TaskBlocker[]): BlockerRefusal | null {
+    next: readonly TaskBlocker[], { allowClosed = false } = {}): BlockerRefusal | null {
     const index = blockerIndex(this.project());
     const accepted = task.blockers.filter((entry) => next.some((candidate) => sameBlocker(candidate, entry)));
     for (const blocker of next) {
       if (accepted.some((entry) => sameBlocker(entry, blocker))) continue;
       const refusal = blockerRefusal(index, { ...task, blockers: accepted }, blocker);
-      if (refusal) return refusal;
+      if (refusal && !(allowClosed && refusal === "missing-blocker")) return refusal;
       accepted.push(blocker);
     }
     return null;
@@ -499,7 +499,8 @@ export class TodoModel {
     if (this.parentMissing(fields.parent)) return conflict("missing-project");
     if (this.refuseParent(task, fields.parent)) return conflict("cycle");
     if (fields.blockers) {
-      const refusal = this.refuseBlockers({ ...task, parent: fields.parent === undefined ? task.parent : fields.parent }, fields.blockers);
+      // A closed target reads as released, so Undo of a removal may put one back.
+      const refusal = this.refuseBlockers({ ...task, parent: fields.parent === undefined ? task.parent : fields.parent }, fields.blockers, { allowClosed: true });
       if (refusal) return conflict(refusal);
     }
     this.store.transaction(() => {

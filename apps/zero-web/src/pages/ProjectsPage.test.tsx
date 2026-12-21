@@ -497,6 +497,7 @@ describe("ProjectsPage", () => {
     renderApp(["/projects/1"]);
     fireEvent.click(await screen.findByRole("button", { name: "Add to Fix cracks" }));
     fireEvent.click(screen.getByRole("button", { name: "Task" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Then: each new task waits for the one before" }));
     expect(screen.getByText("Then · after “Get an estimation”")).toBeInTheDocument();
     for (const text of ["Decide when", "Book the painter", "Paint"]) {
@@ -507,6 +508,8 @@ describe("ProjectsPage", () => {
     const byText = (text: string) => [...h.replica!.tasks.collection.values()].find((t) => t.text === text)!;
     expect(byText("Decide when").blockers).toEqual([{ kind: "task", taskId: "first" }]);
     expect(byText("Paint").blockers).toEqual([{ kind: "task", taskId: byText("Book the painter").id }]);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Add a task" })).toBeNull());
   });
 
   it("adds a blocker from the task editor with After the task above, and removes it", async () => {
