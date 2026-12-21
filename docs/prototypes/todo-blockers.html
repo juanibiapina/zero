@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero · Task blockers prototype</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #ffffff; --surface-muted: #f5f5f5; --divider: #eeeeee;
+    --fg: #202020; --fg2: #6f6f6f; --fg3: #a6a6a6; --checkbox: #999999;
+    --accent: #208aef; --accent-soft: #e7f2fd; --toast-action: #75baff;
+    --danger: #dc4c3e; --scrim: rgb(0 0 0 / 0.4);
+    --page: #e9ebef; --page-fg: #202020; --page-fg2: #5d636e; --frame: #111317;
+    --toast-bg: #2b2b2b; --toast-fg: #f2f2f2;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1f1f; --surface: #282828; --surface-muted: #333333; --divider: #343434;
+      --fg: #f2f2f2; --fg2: #b3b3b3; --fg3: #8a8a8a; --checkbox: #8f8f8f;
+      --accent: #208aef; --accent-soft: #1d3550; --toast-action: #75baff;
+      --danger: #ff746a; --scrim: rgb(0 0 0 / 0.55);
+      --page: #121316; --page-fg: #e8e9ec; --page-fg2: #a0a6b1; --frame: #000;
+      --toast-bg: #3a3a3a; --toast-fg: #f2f2f2;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page); color: var(--page-fg);
+    font: 15px/1.4 Roboto, "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100vh;
+  }
+  ::selection { background: var(--accent-soft); color: var(--fg); }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+  .stage {
+    display: flex; gap: 48px; align-items: flex-start; justify-content: center;
+    padding: 32px 24px 48px; flex-wrap: wrap;
+  }
+
+  /* ---------- phone ---------- */
+  .phone {
+    position: relative; width: 400px; height: 860px; flex: none;
+    background: var(--bg); color: var(--fg);
+    border: 10px solid var(--frame); border-radius: 44px; overflow: hidden;
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.45);
+    display: flex; flex-direction: column;
+  }
+  .statusbar {
+    height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; font-size: 13px; font-weight: 500; color: var(--fg);
+  }
+  .screen { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 96px; }
+  .screen::-webkit-scrollbar { width: 0; }
+
+  .top { padding: 14px 16px 10px; }
+  .top h1 { font-size: 28px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  .top .sub { margin: 2px 0 0; color: var(--fg2); font-size: 14px; }
+
+  .back {
+    display: inline-flex; align-items: center; gap: 4px; margin: 6px 6px 0; padding: 8px 10px;
+    border: 0; background: none; color: var(--accent); font-weight: 500; border-radius: 20px;
+  }
+  .back svg { width: 20px; height: 20px; }
+
+  /* rows */
+  .row {
+    display: flex; align-items: flex-start; gap: 14px; padding: 12px 16px; min-height: 52px;
+    cursor: pointer; transition: background-color .15s ease, opacity .3s ease;
+  }
+  .row:active { background: var(--surface-muted); }
+  .check {
+    flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%;
+    border: 2px solid var(--checkbox); background: none; padding: 0; position: relative;
+  }
+  .check::after {
+    content: ""; position: absolute; inset: -12px; border-radius: 50%;
+  }
+  .check:hover { border-color: var(--accent); }
+  .rbody { flex: 1; min-width: 0; }
+  .rtext { font-size: 16px; color: var(--fg); overflow-wrap: anywhere; }
+  .rcap {
+    margin-top: 3px; font-size: 13px; color: var(--fg2);
+    display: flex; align-items: center; gap: 5px; min-width: 0;
+  }
+  .rcap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rcap svg { width: 14px; height: 14px; flex: none; }
+  .row.dim .rtext { color: var(--fg2); }
+  .row.dim .check { border-color: var(--fg3); border-style: dashed; }
+  .row.dim .rcap { color: var(--fg2); }
+  .row.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { background: var(--accent-soft); } 100% { background: transparent; } }
+
+  .section-h {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 16px 4px; font-size: 14px; font-weight: 600; color: var(--fg2);
+  }
+  .section-h button {
+    border: 0; background: none; color: var(--accent); padding: 6px 8px; border-radius: 16px;
+    display: inline-flex; align-items: center;
+  }
+  .section-h button svg { width: 20px; height: 20px; }
+  .empty { padding: 28px 16px; color: var(--fg2); font-size: 15px; }
+  .empty button { margin-top: 12px; }
+
+  /* project header */
+  .phead { padding: 6px 16px 0; }
+  .phead .icon { font-size: 34px; line-height: 1.1; }
+  .phead h1 { margin: 6px 0 10px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+    padding: 5px 12px; border-radius: 16px; font-size: 13px; font-weight: 500;
+    background: var(--surface-muted); color: var(--fg2);
+  }
+  .pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill.active { background: var(--accent-soft); color: var(--accent); }
+  .pill svg { width: 14px; height: 14px; flex: none; }
+
+  .waits { margin: 0 12px; border-radius: 14px; background: var(--surface-muted); }
+  .wait-row { display: flex; gap: 12px; padding: 12px; align-items: flex-start; }
+  .wait-row + .wait-row { border-top: 1px solid var(--divider); }
+  .wait-row > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--fg2); }
+  .wait-row .wtext { flex: 1; min-width: 0; font-size: 15px; }
+  .wait-row .wcap { font-size: 13px; color: var(--fg2); margin-top: 2px; }
+  .btn-text {
+    border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 14px;
+    padding: 6px 10px; border-radius: 16px; flex: none;
+  }
+  .btn-text:hover { background: var(--accent-soft); }
+  .btn-tonal {
+    border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px;
+    padding: 10px 18px; border-radius: 20px;
+  }
+  .btn-filled {
+    border: 0; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px;
+    padding: 10px 20px; border-radius: 20px;
+  }
+  .btn-filled:disabled { opacity: .4; cursor: default; }
+
+  /* projects list */
+  .plist-h {
+    display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+    padding: 18px 16px 6px; border: 0; background: none;
+    font-size: 14px; font-weight: 600; color: var(--fg2);
+  }
+  .plist-h svg { width: 18px; height: 18px; transition: transform .2s ease; }
+  .plist-h.closed svg { transform: rotate(-90deg); }
+  .prow { display: flex; gap: 14px; align-items: center; padding: 10px 16px; cursor: pointer; }
+  .prow:active { background: var(--surface-muted); }
+  .prow .picon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+  .prow .ptitle { font-size: 16px; }
+  .prow .pcap { font-size: 13px; color: var(--fg2); display: flex; gap: 5px; align-items: center; margin-top: 1px; }
+  .prow .pcap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .pcap svg { width: 14px; height: 14px; flex: none; }
+  .prow > div { min-width: 0; flex: 1; }
+
+  /* waiting tab */
+  .wcard { margin: 8px 12px; border-radius: 14px; background: var(--surface-muted); }
+  .wcard .whead { display: flex; gap: 12px; padding: 12px 12px 6px; align-items: flex-start; }
+  .wcard .whead svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--fg2); }
+  .wcard .whead .wtext { flex: 1; font-size: 15px; font-weight: 500; }
+  .wcard .wtask {
+    display: flex; gap: 10px; padding: 6px 12px 6px 42px; font-size: 14px; color: var(--fg2);
+    cursor: pointer;
+  }
+  .wcard .wtask:last-child { padding-bottom: 12px; }
+
+  /* nav */
+  nav {
+    flex: none; height: 72px; display: grid; grid-template-columns: repeat(4, 1fr);
+    background: var(--surface-muted); border-top: 1px solid var(--divider);
+  }
+  nav button {
+    border: 0; background: none; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--fg2);
+  }
+  nav button .ind {
+    width: 56px; height: 30px; border-radius: 16px; display: grid; place-items: center;
+    transition: background-color .2s ease;
+  }
+  nav button svg { width: 22px; height: 22px; }
+  nav button[aria-current="page"] { color: var(--fg); }
+  nav button[aria-current="page"] .ind { background: var(--accent-soft); color: var(--accent); }
+  nav .count {
+    position: absolute; transform: translate(14px, -10px); min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; line-height: 16px;
+  }
+
+  .fab {
+    position: absolute; right: 18px; bottom: 90px; width: 56px; height: 56px; border-radius: 16px;
+    border: 0; background: var(--accent); color: #fff; display: grid; place-items: center;
+    box-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.35);
+  }
+  .fab svg { width: 26px; height: 26px; }
+
+  /* toast */
+  .toast {
+    position: absolute; left: 12px; right: 12px; bottom: 86px; z-index: 30;
+    background: var(--toast-bg); color: var(--toast-fg); border-radius: 10px;
+    padding: 12px 8px 12px 16px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.5);
+    transform: translateY(16px); opacity: 0; pointer-events: none;
+    transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .2s ease;
+  }
+  .toast.show { transform: none; opacity: 1; pointer-events: auto; }
+  .toast .tmsg { flex: 1; min-width: 0; font-size: 14px; }
+  .toast .tsub { font-size: 13px; color: #c9c9c9; margin-top: 2px; }
+  .toast button {
+    border: 0; background: none; color: var(--toast-action); font-weight: 600; font-size: 14px;
+    padding: 8px 10px; border-radius: 16px; flex: none;
+  }
+
+  /* sheets */
+  .sheet-root { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+  .sheet-root.open { pointer-events: auto; }
+  .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .2s ease; }
+  .sheet-root.open .scrim { opacity: 1; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%;
+    background: var(--surface); border-radius: 28px 28px 0 0; overflow-y: auto;
+    padding: 10px 0 20px; transform: translateY(100%);
+    transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .sheet-root.open .sheet { transform: none; }
+  .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--fg3); margin: 0 auto 10px; opacity: .6; }
+  .sheet h2 { margin: 4px 16px 2px; font-size: 20px; font-weight: 600; }
+  .sheet .shsub { margin: 0 16px 8px; color: var(--fg2); font-size: 14px; }
+  .sheet .shead { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+  .sheet .shead .iconbtn { border: 0; background: none; padding: 10px; border-radius: 50%; display: grid; color: var(--fg); }
+  .sheet .shead .iconbtn svg { width: 22px; height: 22px; }
+  .sheet .shead h2 { margin: 0; flex: 1; }
+
+  .editor { display: flex; gap: 14px; padding: 6px 16px 10px; align-items: flex-start; }
+  .editor input {
+    flex: 1; border: 0; background: none; font-size: 18px; font-weight: 600; padding: 0; outline: none;
+  }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 16px 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 100%;
+    padding: 0 12px; border-radius: 10px; border: 1px solid var(--divider);
+    background: var(--surface); font-size: 14px; color: var(--fg2);
+  }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip svg { width: 16px; height: 16px; flex: none; }
+  .chip.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .chip.static { cursor: default; }
+
+  .opt {
+    display: flex; gap: 14px; align-items: center; width: 100%; text-align: left;
+    padding: 12px 16px; border: 0; background: none; min-height: 52px;
+  }
+  .opt:hover { background: var(--surface-muted); }
+  .opt:disabled { opacity: .45; cursor: default; background: none; }
+  .opt > svg { width: 20px; height: 20px; flex: none; color: var(--fg2); }
+  .opt .otext { flex: 1; min-width: 0; }
+  .opt .otitle { font-size: 15px; }
+  .opt .ocap { font-size: 13px; color: var(--fg2); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .opt.primary .otitle { font-weight: 600; }
+  .opt .box {
+    width: 20px; height: 20px; border-radius: 4px; border: 2px solid var(--checkbox); flex: none;
+    display: grid; place-items: center;
+  }
+  .opt .box.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .opt .box svg { width: 14px; height: 14px; }
+
+  .sub-h { padding: 14px 16px 4px; font-size: 13px; font-weight: 600; color: var(--fg2); }
+  .field {
+    display: flex; gap: 8px; align-items: center; margin: 4px 16px 6px;
+    background: var(--surface-muted); border-radius: 12px; padding: 4px 4px 4px 12px;
+  }
+  .field svg { width: 18px; height: 18px; color: var(--fg2); flex: none; }
+  .field input { flex: 1; border: 0; background: none; outline: none; padding: 10px 0; font-size: 15px; }
+  .field input::placeholder { color: var(--fg3); }
+  .current { margin: 4px 12px 6px; border-radius: 14px; background: var(--surface-muted); }
+  .current .crow { display: flex; gap: 10px; align-items: center; padding: 8px 8px 8px 12px; }
+  .current .crow + .crow { border-top: 1px solid var(--divider); }
+  .current .crow > svg { width: 16px; height: 16px; color: var(--fg2); flex: none; }
+  .current .crow .ctext { flex: 1; min-width: 0; font-size: 14px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 4px; }
+  .note { margin: 4px 16px; font-size: 13px; color: var(--fg2); }
+
+  .then {
+    display: inline-flex; align-items: center; gap: 8px; margin: 2px 16px 4px; padding: 6px 12px 6px 8px;
+    border-radius: 10px; border: 1px solid var(--divider); background: var(--surface); color: var(--fg2); font-size: 14px;
+  }
+  .then .sw { width: 30px; height: 18px; border-radius: 9px; background: var(--fg3); position: relative; transition: background .2s; }
+  .then .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .then.on { color: var(--accent); border-color: transparent; background: var(--accent-soft); }
+  .then.on .sw { background: var(--accent); }
+  .then.on .sw::after { transform: translateX(12px); }
+  .added { padding: 0 16px; }
+  .added div { font-size: 13px; color: var(--fg2); padding: 2px 0; display: flex; gap: 6px; align-items: center; }
+  .added svg { width: 14px; height: 14px; }
+
+  /* ---------- notes ---------- */
+  .notes { width: 380px; max-width: 100%; padding-top: 12px; }
+  .notes h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: -0.015em; }
+  .notes p { color: var(--page-fg2); margin: 0 0 14px; line-height: 1.5; }
+  .notes h2 { font-size: 15px; margin: 26px 0 8px; }
+  .notes ol { padding-left: 20px; margin: 0; color: var(--page-fg2); line-height: 1.5; }
+  .notes li { margin-bottom: 8px; }
+  .notes li b { color: var(--page-fg); font-weight: 600; }
+  .seg { display: inline-flex; border-radius: 10px; background: rgb(127 127 127 / 0.14); padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--page-fg2); }
+  .seg button[aria-pressed="true"] { background: var(--bg); color: var(--page-fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; font-size: 14px; }
+  .reset { margin-top: 22px; border: 1px solid rgb(127 127 127 / 0.35); background: none; border-radius: 10px; padding: 8px 14px; font-size: 13px; color: var(--page-fg2); }
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="phone" aria-label="Zero mobile prototype">
+    <div class="statusbar"><span>9:41</span><span>Mon 21 Dec</span></div>
+    <div class="screen" id="screen"></div>
+    <button class="fab" id="fab" data-act="add" aria-label="Add task"></button>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <nav id="nav"></nav>
+    <div class="sheet-root" id="sheet-root"></div>
+  </section>
+
+  <aside class="notes">
+    <h1>Blockers live on Tasks</h1>
+    <p>A Task reaches Home unless something blocks it: another Task, a Project, or something you wait for. Projects no longer block; their status comes from their Tasks. Seeded with the Projects in prod on 21 Dec 2026. Reload or Reset to start over.</p>
+
+    <h2>Try</h2>
+    <ol>
+      <li><b>The divorce chain.</b> Projects → ⛓️‍💥 Validate divorce in Brazil. Only “Find divorce doc” is doable. Complete it and watch the toast: the next step is on Home.</li>
+      <li><b>Complete a step, then wait.</b> Complete “Send the original divorce documents…”, tap <b>Waiting…</b> on the toast, write “Porto Alegre contact registers the documents”, keep the next step ticked.</li>
+      <li><b>One wait, two Projects.</b> Waiting tab → “Grundbuch…” blocks Tasks in 🛡️ and 🏡. Resolve it once.</li>
+      <li><b>Block one Task, not the Project.</b> 💿️ Upgrade Home Lab stays Active: three Tasks are on Home, only the gas one waits.</li>
+      <li><b>Add a blocker.</b> Open any Task on Home, tap <b>Waits for…</b>. “After the task above” is one tap.</li>
+      <li><b>Type a plan.</b> In 🖌️ Fix cracks, tap +, switch on <b>Then</b>, and add three steps.</li>
+      <li><b>Do it anyway.</b> Open a dimmed Task, tap its blocker chip, and remove the blocker.</li>
+    </ol>
+
+    <h2>Compare</h2>
+    <div class="setting"><span>Blocked Tasks in a Project</span>
+      <span class="seg" id="seg-layout">
+        <button data-layout="inline">In order</button><button data-layout="section">Separate</button>
+      </span>
+    </div>
+    <div class="setting"><span>A blocked Task’s date arrives</span>
+      <span class="seg" id="seg-date">
+        <button data-date="hide">Stays off Home</button><button data-date="show">Shows on Home</button>
+      </span>
+    </div>
+    <button class="reset" id="reset">Reset data</button>
+  </aside>
+</main>
+
+<script>
+const TODAY = '2026-12-21';
+
+// ---------- icons (Material Symbols outlines, simplified) ----------
+const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+const I = {
+  wait: svg('<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>'),
+  after: svg('<path d="M5 5v6a4 4 0 0 0 4 4h10"/><path d="m15 11 4 4-4 4"/>'),
+  cal: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  folder: svg('<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  home: svg('<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/>'),
+  upcoming: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/>'),
+  projects: svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 'stroke-width="3"'),
+  chevron: svg('<path d="m6 9 6 6 6-6"/>'),
+  search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
+  remove: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+};
+
+// ---------- data (real prod Projects, 21 Dec 2026) ----------
+function seed() {
+  const P = (id, icon, title, state = 'in-play') => ({ id, icon, title, state });
+  const T = (id, projectId, text, blockers = [], date = null) => ({ id, projectId, text, blockers, date, done: false });
+  const after = (id) => ({ kind: 'task', id });
+  const afterP = (id) => ({ kind: 'project', id });
+  const wait = (id) => ({ kind: 'wait', id });
+  return {
+    projects: [
+      P('div', '⛓️‍💥', 'Validate divorce in Brazil'),
+      P('mar', '🇧🇷', 'Validate marriage in Brazil'),
+      P('ita', '🇮🇹', 'Validate divorce in Italy'),
+      P('lab', '💿️', 'Upgrade Home Lab'),
+      P('ins', '🛡️', 'Review and Update Insurances'),
+      P('own', '🏡', 'House ownership paperwork'),
+      P('vie', '🏠', 'Return La Vie Apartment'),
+      P('crk', '🖌️', 'Fix cracks and paint walls'),
+      P('utl', '🔌', 'House utilities'),
+      P('fit', '🏋️', 'Improve stress and fitness'),
+      P('hlt', '🤕', 'Resolve health issues'),
+      P('key', '🗝️', 'New House Keys'),
+      P('sml', '👃', 'Storage Room Smell'),
+      P('hld', '🔑', 'Entrance key holder'),
+      P('xms', '🦆', 'Christmas Dinner'),
+      P('dnc', '💃', 'Dance date'),
+      P('zta', '✔️', 'Zero Tasks app', 'backlog'),
+      P('dog', '🐶', 'Get a dog', 'backlog'),
+      P('kim', '🫙', 'Make Kimchi', 'backlog'),
+    ],
+    waits: [
+      { id: 'w-amt', text: 'Amtsgericht Pankow sends the divorce certificates', resolved: false },
+      { id: 'w-gas', text: 'Gas bill arrives', resolved: false },
+      { id: 'w-gb', text: 'Grundbuch: Juan and Maria entered as owners', resolved: false },
+      { id: 'w-buwog', text: 'BUWOG pays back the Kaution', resolved: false },
+      { id: 'w-keyco', text: 'Key company gets in touch about the new keys', resolved: false },
+      { id: 'w-jk', text: 'JK Haustechnik checks the smell on Mon 11 Jan', resolved: false },
+      { id: 'w-holder', text: 'Key holder is delivered', resolved: false },
+    ],
+    tasks: [
+      T('d1', 'div', 'Find divorce doc'),
+      T('d2', 'div', 'Send the original divorce documents to Porto Alegre by tracked courier', [after('d1')]),
+      T('d3', 'div', 'Register the apostilled decision and its translation at a Cartório de Títulos', [after('d2')]),
+      T('d4', 'div', 'Have someone take everything to the cartório for the averbação', [after('d3')]),
+      T('m1', 'mar', 'Register the marriage at a Brazilian consulate', [afterP('div')]),
+      T('i1', 'ita', 'Post a divorce certificate to Gabi in Italy by tracked mail', [wait('w-amt')]),
+      T('l1', 'lab', 'Remove Paseo'),
+      T('l2', 'lab', 'Setup LiteLLM'),
+      T('l3', 'lab', 'Find and acquire a new machine'),
+      T('l4', 'lab', 'Update gas Z-number and calorific value from the bill', [wait('w-gas')]),
+      T('n1', 'ins', 'Send Debeka the Grundbuch and decide the policy', [wait('w-gb')]),
+      T('o1', 'own', 'Pay the Grundbuch court bill (~€1,000)', [wait('w-gb')], '2026-12-28'),
+      T('v1', 'vie', 'Bring back bike', [], TODAY),
+      T('v2', 'vie', 'Pay for the new keys', [wait('w-keyco')]),
+      T('v3', 'vie', 'Confirm the Kaution is back', [wait('w-buwog')]),
+      T('c1', 'crk', 'Get an estimation from a company that does both'),
+      T('c2', 'crk', 'Decide when to do it based on the cost', [after('c1')]),
+      T('c3', 'crk', 'Investigate soundproofing the stairs wall'),
+      T('u1', 'utl', 'Tell the chimney sweep we are the new owners', [], TODAY),
+      T('u2', 'utl', 'Read the gas meter and send it to GASAG and MAINGAU', [], '2027-01-03'),
+      T('f1', 'fit', 'Schedule sauna day'),
+      T('f2', 'fit', 'Read The Way Out'),
+      T('h1', 'hlt', 'Schedule physiotherapy'),
+      T('k1', 'key', 'Measure the door for the new cylinder'),
+      T('s1', 'sml', 'Follow up on the cause of the smell', [wait('w-jk')]),
+      T('e1', 'hld', 'Hang the key holder', [wait('w-holder')]),
+      T('z1', 'zta', 'Search feature'),
+      T('z2', 'zta', 'Rename app'),
+    ],
+  };
+}
+
+let S = seed();
+let ui = { tab: 'home', projectId: null, sheet: null, toast: null, backlogOpen: false, layout: 'inline', dateWins: false, flash: new Set() };
+let toastTimer = null;
+let uid = 0;
+const newId = (p) => `${p}-n${++uid}`;
+
+// ---------- model ----------
+const P = (id) => S.projects.find((p) => p.id === id);
+const T = (id) => S.tasks.find((t) => t.id === id);
+const W = (id) => S.waits.find((w) => w.id === id);
+const inPlay = (t) => !t.projectId || P(t.projectId).state === 'in-play';
+
+function blockerOpen(b) {
+  if (b.kind === 'task') { const t = T(b.id); return !!t && !t.done && !(t.projectId && P(t.projectId).state === 'done'); }
+  if (b.kind === 'project') { const p = P(b.id); return !!p && p.state !== 'done'; }
+  if (b.kind === 'wait') { const w = W(b.id); return !!w && !w.resolved; }
+  return false;
+}
+const openBlockers = (t) => t.blockers.filter(blockerOpen);
+const blocked = (t) => openBlockers(t).length > 0;
+const dateArrived = (t) => !t.date || t.date <= TODAY;
+const onHome = (t) => !t.done && inPlay(t) && dateArrived(t) && (!blocked(t) || (ui.dateWins && t.date && t.date <= TODAY));
+const openTasksOf = (pid) => S.tasks.filter((t) => t.projectId === pid && !t.done);
+
+// Does task a wait, directly or through other Tasks, for task b?
+function dependsOn(a, b, seen = new Set()) {
+  if (seen.has(a.id)) return false;
+  seen.add(a.id);
+  return a.blockers.some((x) => x.kind === 'task' && (x.id === b.id || (T(x.id) && dependsOn(T(x.id), b, seen))));
+}
+function canAdd(t, b) {
+  if (t.blockers.some((x) => x.kind === b.kind && x.id === b.id)) return 'Already added';
+  if (b.kind === 'task') {
+    const x = T(b.id);
+    if (x.id === t.id) return 'Same task';
+    if (dependsOn(x, t)) return 'Would make a loop';
+  }
+  if (b.kind === 'project' && b.id === t.projectId) return 'Its own Project';
+  return null;
+}
+
+function projectStatus(p) {
+  if (p.state === 'backlog') return { key: 'backlog', label: 'Backlog' };
+  if (p.state === 'done') return { key: 'done', label: 'Done' };
+  const open = openTasksOf(p.id);
+  if (open.length === 0) return { key: 'empty', label: 'No next step' };
+  const doable = open.filter((t) => !blocked(t));
+  if (doable.length) return { key: 'active', label: 'Active', doable: doable.length, blockedN: open.length - doable.length };
+  // Steps that wait for a sibling are the plan, not the reason: name only what comes from outside.
+  const outside = (b) => !(b.kind === 'task' && T(b.id).projectId === p.id);
+  const reasons = [...new Map(open.flatMap(openBlockers).filter(outside).map((b) => [b.kind + b.id, b])).values()];
+  return { key: 'waiting', label: 'Waiting', reasons };
+}
+
+// ---------- text helpers ----------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fmtDate(d) {
+  if (d === TODAY) return 'Today';
+  if (d === '2026-12-22') return 'Tomorrow';
+  const dt = new Date(d + 'T12:00:00');
+  return dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+const short = (s, n = 34) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+function reasonText(b, fromPid) {
+  if (b.kind === 'wait') return `Waiting: ${W(b.id).text}`;
+  if (b.kind === 'project') { const p = P(b.id); return `After ${p.icon} ${p.title}`; }
+  const t = T(b.id);
+  const other = t.projectId && t.projectId !== fromPid ? P(t.projectId).icon + ' ' : '';
+  return `After ${other}${t.text}`;
+}
+const reasonIcon = (b) => (b.kind === 'wait' ? I.wait : I.after);
+function reasonCaption(t) {
+  const bs = openBlockers(t);
+  if (!bs.length) return '';
+  const more = bs.length > 1 ? ` +${bs.length - 1}` : '';
+  return `${reasonIcon(bs[0])}<span>${esc(reasonText(bs[0], t.projectId))}${more}</span>`;
+}
+const projLabel = (pid) => (pid ? `${P(pid).icon} ${P(pid).title}` : '');
+
+// ---------- rows ----------
+function taskRow(t, ctx) {
+  const isBlocked = blocked(t);
+  const dim = isBlocked && ctx !== 'home';
+  let cap = '';
+  if (ctx === 'home') {
+    const bits = [];
+    if (t.date && t.date < TODAY) bits.push(fmtDate(t.date));
+    if (t.projectId) bits.push(projLabel(t.projectId));
+    cap = isBlocked ? reasonCaption(t) : bits.length ? `<span>${esc(bits.join(' · '))}</span>` : '';
+  } else if (ctx === 'project') {
+    cap = isBlocked ? reasonCaption(t) : t.date ? `${I.cal}<span>${esc(fmtDate(t.date))}</span>` : '';
+  } else if (ctx === 'upcoming') {
+    cap = isBlocked ? reasonCaption(t) : t.projectId ? `<span>${esc(projLabel(t.projectId))}</span>` : '';
+  }
+  const flash = ui.flash.has(t.id) ? ' flash' : '';
+  return `<div class="row${dim ? ' dim' : ''}${flash}" data-act="open" data-id="${t.id}" tabindex="0" role="button">
+    <button class="check" data-act="complete" data-id="${t.id}" aria-label="Complete ${esc(t.text)}"></button>
+    <div class="rbody"><div class="rtext">${esc(t.text)}</div>${cap ? `<div class="rcap">${cap}</div>` : ''}</div>
+  </div>`;
+}
+
+// ---------- screens ----------
+function homeScreen() {
+  const list = S.tasks.filter(onHome);
+  return `<header class="top"><h1>Home</h1><p class="sub">Monday, 21 December · ${list.length} tasks</p></header>
+    ${list.length ? list.map((t) => taskRow(t, 'home')).join('') : '<div class="empty">Nothing to do right now.</div>'}`;
+}
+
+function upcomingScreen() {
+  const list = S.tasks.filter((t) => !t.done && t.date && t.date > TODAY && inPlay(t)).sort((a, b) => a.date.localeCompare(b.date));
+  const days = [...new Set(list.map((t) => t.date))];
+  return `<header class="top"><h1>Upcoming</h1></header>
+    ${days.map((d) => `<div class="section-h">${esc(fmtDate(d))}</div>${list.filter((t) => t.date === d).map((t) => taskRow(t, 'upcoming')).join('')}`).join('') || '<div class="empty">Nothing scheduled.</div>'}`;
+}
+
+function projectsScreen() {
+  const groups = { active: [], waiting: [], empty: [], backlog: [] };
+  for (const p of S.projects) { const st = projectStatus(p); if (groups[st.key]) groups[st.key].push([p, st]); }
+  const row = ([p, st]) => {
+    let cap = '';
+    if (st.key === 'active') cap = `<span>${st.doable} to do${st.blockedN ? ` · ${st.blockedN} blocked` : ''}</span>`;
+    else if (st.key === 'waiting') cap = `${reasonIcon(st.reasons[0])}<span>${esc(st.reasons.map((b) => reasonText(b, p.id).replace(/^Waiting: /, '')).join(' · '))}</span>`;
+    else if (st.key === 'empty') cap = '<span>Add the next step</span>';
+    else cap = `<span>${openTasksOf(p.id).length} tasks</span>`;
+    return `<div class="prow" data-act="project" data-id="${p.id}" tabindex="0" role="button"><span class="picon">${p.icon}</span><div><div class="ptitle">${esc(p.title)}</div><div class="pcap">${cap}</div></div></div>`;
+  };
+  const group = (key, title, collapsible) => {
+    const items = groups[key];
+    if (!items.length) return '';
+    if (!collapsible) return `<div class="plist-h" style="cursor:default">${title} · ${items.length}</div>${items.map(row).join('')}`;
+    return `<button class="plist-h ${ui.backlogOpen ? '' : 'closed'}" data-act="toggle-backlog" aria-expanded="${ui.backlogOpen}">${I.chevron}${title} · ${items.length}</button>${ui.backlogOpen ? items.map(row).join('') : ''}`;
+  };
+  return `<header class="top"><h1>Projects</h1></header>
+    ${group('active', 'Active')}${group('waiting', 'Waiting')}${group('empty', 'No next step')}${group('backlog', 'Backlog', true)}`;
+}
+
+function waitingScreen() {
+  const open = S.waits.filter((w) => !w.resolved);
+  const cards = open.map((w) => {
+    const ts = S.tasks.filter((t) => !t.done && t.blockers.some((b) => b.kind === 'wait' && b.id === w.id));
+    return `<div class="wcard"><div class="whead">${I.wait}<div class="wtext">${esc(w.text)}</div><button class="btn-text" data-act="resolve" data-id="${w.id}">Resolve</button></div>
+      ${ts.length ? ts.map((t) => `<div class="wtask" data-act="open" data-id="${t.id}"><span>${t.projectId ? P(t.projectId).icon : ''}</span><span>${esc(t.text)}</span></div>`).join('') : '<div class="wtask">Blocks nothing</div>'}
+    </div>`;
+  }).join('');
+  return `<header class="top"><h1>Waiting</h1><p class="sub">What your Tasks wait for. Resolve one when it happens.</p></header>
+    ${cards || '<div class="empty">Nothing to wait for.</div>'}`;
+}
+
+function projectScreen(p) {
+  const st = projectStatus(p);
+  const open = openTasksOf(p.id);
+  let pill;
+  if (st.key === 'active') pill = `<span class="pill active"><span>Active · ${st.doable} to do</span></span>`;
+  else if (st.key === 'waiting') pill = `<span class="pill">${reasonIcon(st.reasons[0])}<span>Waiting · ${esc(st.reasons.map((b) => reasonText(b, p.id).replace(/^Waiting: /, '')).join(' · '))}</span></span>`;
+  else pill = `<span class="pill"><span>${st.label}</span></span>`;
+
+  const waitIds = [...new Set(open.flatMap((t) => openBlockers(t).filter((b) => b.kind === 'wait').map((b) => b.id)))];
+  const waitsHtml = waitIds.length ? `<div class="section-h">Waiting on</div><div class="waits">${waitIds.map((id) => {
+    const w = W(id);
+    const elsewhere = S.tasks.filter((t) => !t.done && t.projectId !== p.id && t.blockers.some((b) => b.kind === 'wait' && b.id === id));
+    const cap = elsewhere.length ? `<div class="wcap">Also holds ${esc(elsewhere.map((t) => P(t.projectId).icon + ' ' + short(t.text, 28)).join(', '))}</div>` : '';
+    return `<div class="wait-row">${I.wait}<div class="wtext">${esc(w.text)}${cap}</div><button class="btn-text" data-act="resolve" data-id="${id}">Resolve</button></div>`;
+  }).join('')}</div>` : '';
+
+  let tasksHtml;
+  if (!open.length) {
+    tasksHtml = `<div class="empty">No next step yet.<br><button class="btn-tonal" data-act="add">Add a task</button></div>`;
+  } else if (ui.layout === 'inline') {
+    tasksHtml = open.map((t) => taskRow(t, 'project')).join('');
+  } else {
+    const can = open.filter((t) => !blocked(t));
+    const not = open.filter((t) => blocked(t));
+    tasksHtml = (can.length ? can.map((t) => taskRow(t, 'project')).join('') : '<div class="empty" style="padding:12px 16px">Nothing doable yet.</div>')
+      + (not.length ? `<div class="section-h">Not yet</div>${not.map((t) => taskRow(t, 'project')).join('')}` : '');
+  }
+
+  return `<button class="back" data-act="back">${I.back}Projects</button>
+    <div class="phead"><div class="icon">${p.icon}</div><h1>${esc(p.title)}</h1>${pill}</div>
+    ${waitsHtml}
+    <div class="section-h">Tasks<button data-act="add" aria-label="Add task">${I.plus}</button></div>
+    ${tasksHtml}`;
+}
+
+// ---------- sheets ----------
+function sheetHtml() {
+  const s = ui.sheet;
+  if (!s) return '';
+  if (s.kind === 'edit') return editSheet(T(s.id));
+  if (s.kind === 'date') return dateSheet(T(s.id));
+  if (s.kind === 'blockers') return blockersSheet(T(s.id), s);
+  if (s.kind === 'wait-after') return waitAfterSheet(s);
+  if (s.kind === 'add') return addSheet(s);
+  return '';
+}
+
+function editSheet(t) {
+  const bs = openBlockers(t);
+  const blockChip = bs.length
+    ? `<button class="chip on" data-act="blockers" data-id="${t.id}">${reasonIcon(bs[0])}<span>${esc(short(reasonText(bs[0], t.projectId), 30))}${bs.length > 1 ? ` +${bs.length - 1}` : ''}</span></button>`
+    : `<button class="chip" data-act="blockers" data-id="${t.id}">${I.wait}<span>Waits for…</span></button>`;
+  return `<div class="handle"></div>
+    <div class="editor"><button class="check" data-act="complete" data-id="${t.id}" aria-label="Complete task"></button>
+      <input id="edit-text" value="${esc(t.text)}" aria-label="Task text"></div>
+    <div class="chips">
+      <button class="chip ${t.date ? 'on' : ''}" data-act="date" data-id="${t.id}">${I.cal}<span>${t.date ? esc(fmtDate(t.date)) : 'Date'}</span></button>
+      <span class="chip static ${t.projectId ? 'on' : ''}">${t.projectId ? `<span>${esc(projLabel(t.projectId))}</span>` : `${I.folder}<span>No project</span>`}</span>
+      ${blockChip}
+    </div>
+    ${bs.length && !onHome(t) ? `<p class="note">Off Home until ${bs.length > 1 ? 'these resolve' : 'this resolves'}.</p>` : ''}`;
+}
+
+function dateSheet(t) {
+  const opts = [[TODAY, 'Today'], ['2026-12-22', 'Tomorrow'], ['2026-12-28', 'Next Monday'], ['2027-01-03', 'Sun 3 Jan'], [null, 'No date']];
+  return `<div class="handle"></div><div class="shead"><button class="iconbtn" data-act="to-edit" data-id="${t.id}" aria-label="Back">${I.back}</button><h2>Date</h2></div>
+    ${opts.map(([d, l]) => `<button class="opt" data-act="set-date" data-id="${t.id}" data-date="${d ?? ''}">${I.cal}<div class="otext"><div class="otitle">${l}</div></div></button>`).join('')}
+    ${blocked(t) && !ui.dateWins ? '<p class="note">A date doesn’t bring a blocked Task to Home. It shows on its day once nothing blocks it.</p>' : ''}`;
+}
+
+function blockersSheet(t, s) {
+  const bs = t.blockers.filter(blockerOpen);
+  const current = bs.length ? `<div class="current">${bs.map((b) => `<div class="crow">${reasonIcon(b)}<div class="ctext">${esc(reasonText(b, t.projectId))}</div>
+      ${b.kind === 'wait' ? `<button class="btn-text" data-act="resolve" data-id="${b.id}">Resolve</button>` : ''}
+      <button class="btn-text" data-act="remove-blocker" data-id="${t.id}" data-kind="${b.kind}" data-bid="${b.id}">Remove</button></div>`).join('')}</div>` : '';
+
+  // the Task right above it in the Project's order
+  let above = '';
+  if (t.projectId) {
+    const sibs = openTasksOf(t.projectId);
+    const i = sibs.findIndex((x) => x.id === t.id);
+    const prev = i > 0 ? sibs[i - 1] : null;
+    if (prev && !canAdd(t, { kind: 'task', id: prev.id })) {
+      above = `<button class="opt primary" data-act="add-blocker" data-id="${t.id}" data-kind="task" data-bid="${prev.id}">${I.after}<div class="otext"><div class="otitle">After the task above</div><div class="ocap">${esc(prev.text)}</div></div></button>`;
+    }
+  }
+
+  return `<div class="handle"></div>
+    <div class="shead"><button class="iconbtn" data-act="to-edit" data-id="${t.id}" aria-label="Back">${I.back}</button><h2>Waits for</h2></div>
+    <p class="shsub">${esc(short(t.text, 60))}</p>
+    ${current}
+    ${above}
+    <div class="field">${I.search}<input id="bq" placeholder="Something to happen, or a task" aria-label="What it waits for" value="${esc(s.q || '')}"></div>
+    <div id="b-results">${blockerResults(t, s.q || '')}</div>`;
+}
+
+const waitHolds = (wid) => S.tasks.filter((x) => !x.done && x.blockers.some((b) => b.kind === 'wait' && b.id === wid));
+
+function blockerResults(t, q) {
+  const needle = q.trim().toLowerCase();
+  const opt = (b, title, cap, icon) => {
+    const why = canAdd(t, b);
+    return `<button class="opt" data-act="add-blocker" data-id="${t.id}" data-kind="${b.kind}" data-bid="${b.id}" ${why ? 'disabled' : ''}>${icon}<div class="otext"><div class="otitle">${esc(title)}</div>${why || cap ? `<div class="ocap">${esc(why || cap)}</div>` : ''}</div></button>`;
+  };
+  const waitOpt = (w) => opt({ kind: 'wait', id: w.id }, w.text, 'Holds ' + [...new Set(waitHolds(w.id).map((x) => P(x.projectId)?.icon ?? ''))].join(' '), I.wait);
+  const taskOpt = (x) => opt({ kind: 'task', id: x.id }, x.text, x.projectId && x.projectId !== t.projectId ? projLabel(x.projectId) : '', I.after);
+  const projOpt = (p) => opt({ kind: 'project', id: p.id }, `${p.icon} ${p.title}`, 'Until the Project is done', I.folder);
+  const attached = (w) => t.blockers.some((b) => b.kind === 'wait' && b.id === w.id);
+
+  if (!needle) {
+    const waits = S.waits.filter((w) => !w.resolved && !attached(w) && waitHolds(w.id).some((x) => x.projectId === t.projectId));
+    const sibs = t.projectId ? openTasksOf(t.projectId).filter((x) => x.id !== t.id) : [];
+    if (!waits.length && !sibs.length) return '<p class="note">Type what it waits for, or search for a task or Project.</p>';
+    return `<div class="sub-h">In this Project</div>${waits.map(waitOpt).join('')}${sibs.map(taskOpt).join('')}`;
+  }
+  const waits = S.waits.filter((w) => !w.resolved && !attached(w) && w.text.toLowerCase().includes(needle));
+  const projects = S.projects.filter((p) => p.state !== 'done' && p.title.toLowerCase().includes(needle));
+  const tasks = S.tasks.filter((x) => !x.done && x.id !== t.id && x.text.toLowerCase().includes(needle))
+    .sort((a, b) => (b.projectId === t.projectId) - (a.projectId === t.projectId));
+  const create = `<button class="opt primary" data-act="new-wait" data-id="${t.id}">${I.wait}<div class="otext"><div class="otitle">Wait for “${esc(q.trim())}”</div><div class="ocap">Resolve it by hand when it happens</div></div></button>`;
+  return create + [...waits.map(waitOpt), ...projects.map(projOpt), ...tasks.map(taskOpt)].slice(0, 7).join('');
+}
+
+function waitAfterSheet(s) {
+  const p = P(s.projectId);
+  const open = openTasksOf(p.id);
+  const reusable = S.waits.filter((w) => !w.resolved);
+  const ready = (s.text.trim() || s.existing) && (open.length ? s.selected.size > 0 : (s.closing || '').trim());
+  return `<div class="handle"></div>
+    <h2>What does ${p.icon} ${esc(p.title)} wait for now?</h2>
+    <div class="field">${I.wait}<input id="wa-text" placeholder="Waiting for…" value="${esc(s.existing ? W(s.existing).text : s.text)}" aria-label="Waiting for" ${s.existing ? 'readonly' : ''}>${s.existing ? `<button class="btn-text" data-act="wa-clear">Change</button>` : ''}</div>
+    ${!s.existing && !s.text.trim() && reusable.length ? `<div class="sub-h">Or one you already wait for</div>${reusable.slice(0, 4).map((w) => `<button class="opt" data-act="wa-existing" data-bid="${w.id}">${I.wait}<div class="otext"><div class="otitle">${esc(w.text)}</div></div></button>`).join('')}` : ''}
+    ${open.length ? `<div class="sub-h">Which tasks wait for it?</div>
+      ${open.map((t) => `<button class="opt" data-act="wa-toggle" data-id="${t.id}"><span class="box ${s.selected.has(t.id) ? 'on' : ''}">${s.selected.has(t.id) ? I.check : ''}</span><div class="otext"><div class="otitle">${esc(t.text)}</div>${blocked(t) ? `<div class="ocap">${esc(reasonText(openBlockers(t)[0], p.id))}</div>` : ''}</div></button>`).join('')}`
+    : `<div class="sub-h">This Project has no open tasks</div><p class="note">Add the task that this wait holds back, so the Project knows its next step.</p>
+      <div class="field">${I.plus}<input id="wa-closing" placeholder="Next task" value="${esc(s.closing || '')}" aria-label="Next task"></div>`}
+    <div class="actions"><button class="btn-text" data-act="close-sheet">Cancel</button><button class="btn-filled" data-act="wa-save" ${ready ? '' : 'disabled'}>Save</button></div>`;
+}
+
+function addSheet(s) {
+  const p = s.projectId ? P(s.projectId) : null;
+  const prev = s.lastId ? T(s.lastId) : p ? openTasksOf(p.id).at(-1) : null;
+  return `<div class="handle"></div>
+    <div class="field" style="margin-top:6px">${I.plus}<input id="add-text" placeholder="${p ? `New task in ${esc(p.icon + ' ' + p.title)}` : 'New task'}" aria-label="New task"><button class="btn-text" data-act="add-commit">Add</button></div>
+    ${p ? `<button class="then ${s.then ? 'on' : ''}" data-act="toggle-then" aria-pressed="${s.then}"><span class="sw"></span>Then${s.then && prev ? `<span style="opacity:.8">· after “${esc(short(prev.text, 26))}”</span>` : ''}</button>` : ''}
+    ${s.added.length ? `<div class="added">${s.added.map((id) => { const t = T(id); return `<div>${blocked(t) ? I.after : I.check}${esc(short(t.text, 48))}</div>`; }).join('')}</div>` : ''}
+    <div class="actions"><button class="btn-text" data-act="close-sheet">Done</button></div>`;
+}
+
+// ---------- toast ----------
+function showToast(msg, sub, actions = []) {
+  ui.toast = { msg, sub, actions };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { ui.toast = null; renderToast(); }, 7000);
+  renderToast();
+}
+function renderToast() {
+  const el = document.getElementById('toast');
+  if (!ui.toast) { el.classList.remove('show'); return; }
+  const t = ui.toast;
+  el.innerHTML = `<div class="tmsg">${esc(t.msg)}${t.sub ? `<div class="tsub">${esc(t.sub)}</div>` : ''}</div>${t.actions.map((a, i) => `<button data-toast="${i}">${esc(a.label)}</button>`).join('')}`;
+  el.classList.add('show');
+}
+
+// ---------- actions ----------
+const snapshot = () => JSON.stringify(S);
+function restore(snap) { S = JSON.parse(snap); ui.sheet = null; render(); }
+
+// Run a change and report the Tasks it released.
+function withRelease(fn) {
+  const before = new Set(S.tasks.filter((t) => !t.done && blocked(t)).map((t) => t.id));
+  fn();
+  const released = S.tasks.filter((t) => before.has(t.id) && !t.done && !blocked(t));
+  ui.flash = new Set(released.map((t) => t.id));
+  setTimeout(() => { ui.flash = new Set(); }, 1700);
+  return released;
+}
+function releaseLine(released) {
+  if (!released.length) return '';
+  const home = released.filter(onHome);
+  const later = (t) => (t.date && t.date > TODAY ? `shows on ${fmtDate(t.date)}` : 'is no longer blocked');
+  if (released.length === 1) return `“${short(released[0].text, 40)}” ${home.length ? 'is now on Home' : later(released[0])}`;
+  if (home.length === released.length) return `${released.length} tasks are back on Home`;
+  const rest = released.filter((t) => !onHome(t));
+  return `${home.length} back on Home · ${rest.length === 1 ? `1 ${later(rest[0])}` : `${rest.length} later`}`;
+}
+
+function complete(id) {
+  const t = T(id);
+  const snap = snapshot();
+  const released = withRelease(() => { t.done = true; });
+  ui.sheet = null;
+  render();
+  const actions = [{ label: 'Undo', fn: () => restore(snap) }];
+  if (t.projectId) actions.push({ label: 'Waiting…', fn: () => openWaitAfter(t) });
+  showToast(`Completed`, releaseLine(released), actions);
+}
+
+function openWaitAfter(t) {
+  const open = openTasksOf(t.projectId);
+  const all = S.tasks.filter((x) => x.projectId === t.projectId);
+  const next = all.slice(all.findIndex((x) => x.id === t.id) + 1).find((x) => !x.done) ?? open[0];
+  ui.toast = null; renderToast();
+  ui.sheet = { kind: 'wait-after', projectId: t.projectId, text: '', existing: null, selected: new Set(next ? [next.id] : []), closing: '' };
+  render();
+  focusLater('wa-text');
+}
+
+function resolveWait(id) {
+  const w = W(id);
+  const snap = snapshot();
+  const released = withRelease(() => { w.resolved = true; });
+  render();
+  showToast(`Resolved: ${short(w.text, 36)}`, releaseLine(released), [{ label: 'Undo', fn: () => restore(snap) }]);
+}
+
+function addBlocker(t, b) {
+  if (canAdd(t, b)) return;
+  t.blockers.push(b);
+  if (ui.sheet?.kind === 'blockers') ui.sheet.q = '';
+  render();
+  const off = !onHome(t);
+  showToast(off ? 'Off Home until it resolves' : 'Blocker added', reasonText(b, t.projectId));
+}
+
+function removeBlocker(t, kind, bid) {
+  const snap = snapshot();
+  t.blockers = t.blockers.filter((b) => !(b.kind === kind && b.id === bid));
+  render();
+  showToast(onHome(t) ? 'On Home now' : 'Blocker removed', short(t.text, 44), [{ label: 'Undo', fn: () => { restore(snap); ui.sheet = { kind: 'blockers', id: t.id, q: '' }; render(); } }]);
+}
+
+function focusLater(id) { requestAnimationFrame(() => document.getElementById(id)?.focus()); }
+
+// ---------- render ----------
+function render() {
+  const screen = document.getElementById('screen');
+  const keep = screen.scrollTop;
+  if (ui.projectId) screen.innerHTML = projectScreen(P(ui.projectId));
+  else screen.innerHTML = { home: homeScreen, upcoming: upcomingScreen, projects: projectsScreen, waiting: waitingScreen }[ui.tab]();
+  screen.scrollTop = keep;
+
+  const waitsOpen = S.waits.filter((w) => !w.resolved && S.tasks.some((t) => !t.done && t.blockers.some((b) => b.kind === 'wait' && b.id === w.id))).length;
+  const tabs = [['home', 'Home', I.home], ['upcoming', 'Upcoming', I.upcoming], ['projects', 'Projects', I.projects], ['waiting', 'Waiting', I.wait]];
+  document.getElementById('nav').innerHTML = tabs.map(([k, l, ic]) =>
+    `<button data-act="tab" data-tab="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}><span class="ind" style="position:relative">${ic}${k === 'waiting' && waitsOpen ? `<span class="count">${waitsOpen}</span>` : ''}</span>${l}</button>`).join('');
+
+  const fab = document.getElementById('fab');
+  fab.innerHTML = I.plus;
+  fab.style.display = ui.tab === 'home' || ui.projectId ? '' : 'none';
+
+  const root = document.getElementById('sheet-root');
+  const html = sheetHtml();
+  if (html) {
+    root.innerHTML = `<div class="scrim" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    requestAnimationFrame(() => root.classList.add('open'));
+  } else {
+    root.classList.remove('open');
+    root.innerHTML = '';
+  }
+
+  document.querySelectorAll('#seg-layout button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === ui.layout)));
+  document.querySelectorAll('#seg-date button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.date === 'show') === ui.dateWins)));
+}
+
+// ---------- events ----------
+document.querySelector('.phone').addEventListener('click', (e) => {
+  const toastBtn = e.target.closest('[data-toast]');
+  if (toastBtn) { const a = ui.toast.actions[+toastBtn.dataset.toast]; ui.toast = null; renderToast(); a.fn(); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const { act, id } = el.dataset;
+  const s = ui.sheet;
+  switch (act) {
+    case 'tab': ui.tab = el.dataset.tab; ui.projectId = null; document.getElementById('screen').scrollTop = 0; render(); break;
+    case 'project': ui.projectId = id; ui.tab = 'projects'; render(); document.getElementById('screen').scrollTop = 0; break;
+    case 'back': ui.projectId = null; render(); break;
+    case 'toggle-backlog': ui.backlogOpen = !ui.backlogOpen; render(); break;
+    case 'open': ui.sheet = { kind: 'edit', id }; render(); break;
+    case 'complete': e.stopPropagation(); complete(id); break;
+    case 'close-sheet': ui.sheet = null; render(); break;
+    case 'to-edit': ui.sheet = { kind: 'edit', id }; render(); break;
+    case 'date': ui.sheet = { kind: 'date', id }; render(); break;
+    case 'set-date': {
+      const t = T(id); t.date = el.dataset.date || null; ui.sheet = { kind: 'edit', id }; render();
+      if (t.date && blocked(t) && !ui.dateWins) showToast(`Dated ${fmtDate(t.date)}`, 'Still off Home while it waits');
+      break;
+    }
+    case 'blockers': ui.sheet = { kind: 'blockers', id, q: '' }; render(); break;
+    case 'add-blocker': addBlocker(T(id), { kind: el.dataset.kind, id: el.dataset.bid }); break;
+    case 'remove-blocker': removeBlocker(T(id), el.dataset.kind, el.dataset.bid); break;
+    case 'new-wait': {
+      const text = (ui.sheet.q || '').trim();
+      if (!text) break;
+      const w = { id: newId('w'), text, resolved: false };
+      S.waits.push(w);
+      addBlocker(T(id), { kind: 'wait', id: w.id });
+      break;
+    }
+    case 'resolve': resolveWait(id); break;
+    case 'wa-existing': s.existing = el.dataset.bid; render(); break;
+    case 'wa-clear': s.existing = null; s.text = ''; render(); focusLater('wa-text'); break;
+    case 'wa-toggle': s.selected.has(id) ? s.selected.delete(id) : s.selected.add(id); render(); break;
+    case 'wa-save': {
+      const snap = snapshot();
+      let wid = s.existing;
+      if (!wid) { const w = { id: newId('w'), text: s.text.trim(), resolved: false }; S.waits.push(w); wid = w.id; }
+      let targets = [...s.selected].map(T);
+      if (!targets.length && s.closing.trim()) {
+        const t = { id: newId('t'), projectId: s.projectId, text: s.closing.trim(), blockers: [], date: null, done: false };
+        S.tasks.push(t); targets = [t];
+      }
+      targets.forEach((t) => { if (!t.blockers.some((b) => b.kind === 'wait' && b.id === wid)) t.blockers.push({ kind: 'wait', id: wid }); });
+      ui.sheet = null; render();
+      showToast(`Waiting: ${short(W(wid).text, 40)}`, `${targets.length} task${targets.length > 1 ? 's' : ''} off Home until it resolves`, [{ label: 'Undo', fn: () => restore(snap) }]);
+      break;
+    }
+    case 'add': ui.sheet = { kind: 'add', projectId: ui.projectId, then: false, lastId: null, added: [] }; render(); focusLater('add-text'); break;
+    case 'toggle-then': s.then = !s.then; render(); focusLater('add-text'); break;
+    case 'add-commit': addCommit(); break;
+  }
+});
+
+function addCommit() {
+  const s = ui.sheet;
+  const input = document.getElementById('add-text');
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  const prev = s.lastId ? T(s.lastId) : s.projectId ? openTasksOf(s.projectId).at(-1) : null;
+  const t = { id: newId('t'), projectId: s.projectId, text, blockers: s.then && prev ? [{ kind: 'task', id: prev.id }] : [], date: null, done: false };
+  S.tasks.push(t);
+  s.lastId = t.id;
+  s.added.push(t.id);
+  render();
+  focusLater('add-text');
+}
+
+document.querySelector('.phone').addEventListener('input', (e) => {
+  const s = ui.sheet;
+  if (e.target.id === 'edit-text') T(s.id).text = e.target.value;
+  if (e.target.id === 'bq') { s.q = e.target.value; document.getElementById('b-results').innerHTML = blockerResults(T(s.id), s.q); }
+  if (e.target.id === 'wa-text') {
+    const hadText = !!s.text.trim();
+    s.text = e.target.value;
+    if (hadText !== !!s.text.trim()) {
+      render();
+      requestAnimationFrame(() => { const i = document.getElementById('wa-text'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
+    } else {
+      document.querySelector('[data-act="wa-save"]').disabled = !((s.text.trim() || s.existing) && s.selected.size);
+    }
+  }
+  if (e.target.id === 'wa-closing') { s.closing = e.target.value; document.querySelector('[data-act="wa-save"]').disabled = !(s.text.trim() && s.closing.trim()); }
+});
+document.querySelector('.phone').addEventListener('change', (e) => { if (e.target.id === 'edit-text') render(); });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); return; }
+  if (e.key === 'Enter') {
+    if (e.target.id === 'add-text') { e.preventDefault(); addCommit(); }
+    else if (e.target.id === 'bq') { e.preventDefault(); document.querySelector('[data-act="new-wait"]')?.click(); }
+    else if (e.target.id === 'edit-text') { e.preventDefault(); ui.sheet = null; render(); }
+    else if (e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+  }
+});
+
+document.getElementById('seg-layout').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.layout = b.dataset.layout; render(); } });
+document.getElementById('seg-date').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.dateWins = b.dataset.date === 'show'; render(); } });
+document.getElementById('reset').addEventListener('click', () => { S = seed(); ui = { ...ui, tab: 'home', projectId: null, sheet: null, toast: null, flash: new Set() }; renderToast(); render(); });
+
+render();
+</script>
+</body>
+</html>
