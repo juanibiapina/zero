@@ -14,6 +14,11 @@ const DESTINATIONS = [
     icon: Icon.select({ ios: 'calendar', android: import('@expo/material-symbols/calendar_month.xml') }),
   },
   {
+    label: 'Waiting',
+    href: '/browse/waiting',
+    icon: Icon.select({ ios: 'hourglass', android: import('@expo/material-symbols/hourglass_empty.xml') }),
+  },
+  {
     label: 'Shopping list',
     href: '/browse/shopping-list',
     icon: Icon.select({ ios: 'cart', android: import('@expo/material-symbols/shopping_cart.xml') }),

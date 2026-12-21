@@ -11,7 +11,7 @@ export const PROJECT_DISPLAY_STATUS_LABELS: Record<
 > = {
   active: "Active",
   waiting: "Waiting",
-  after: "After",
+  "no-next-step": "No next step",
   backlog: "Backlog",
   done: "Done",
 };

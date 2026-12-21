@@ -2,11 +2,13 @@
 
 `zero-api` serves a remote MCP server at `https://zero.juanibiapina.dev/mcp`. An
 MCP client such as pi signs in as a Zero user, reads and changes that user's
-Tasks, Projects, Waiting conditions, Afters, and Shopping list items, reads their
+Tasks (and what they wait for), Projects, Waiting conditions, and Shopping list items, reads their
 Medicines with their Doses and Intakes and their Recordings with transcripts,
 and asks them questions as Prompts, which they answer in the mobile app.
 Writes land in the user's `TaskDO`, so they reach mobile and web through the
-normal sync.
+normal sync. A Task can wait for another Task, a Project, or a Waiting
+condition: `tasks_add_blocker` and `tasks_remove_blocker` change that, and
+`tasks_list` reports each Task's `blockers` and whether it is `blocked`.
 
 ## Connect pi
 
@@ -18,7 +20,7 @@ Add the server to `~/.pi/agent/mcp.json`:
     "zero": {
       "url": "https://zero.juanibiapina.dev/mcp",
       "oauth": { "clientRegistration": "cimd" },
-      "description": "Zero todo workspace: Tasks, Projects, Waiting conditions, Afters, Shopping list, Medicines, Recordings, Prompts"
+      "description": "Zero todo workspace: Tasks with their blockers, Projects, Waiting conditions, Shopping list, Medicines, Recordings, Prompts"
     }
   }
 }

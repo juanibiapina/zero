@@ -2,7 +2,7 @@ import { projectParent } from "@zero/agent-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter as RouterMemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MemoryRouter as RouterMemoryRouter, useLocation } from "react-router";
 import {
   type Project,
   type Task,
@@ -12,7 +12,6 @@ import {
 } from "@zero/agent-core";
 
 import { HomePage } from "./HomePage";
-import { ProjectDetailPage } from "./ProjectDetailPage";
 import { TodoDataContextProvider, type TodoData } from "@/lib/todo-data";
 import { createInMemoryTodoData } from "@/testing/in-memory-todo-data";
 
@@ -47,6 +46,7 @@ const taskRow = (id: string, text: string, over: Partial<Task> = {}): Task => ({
   parent: over.parent ?? null,
   recordingId: over.recordingId ?? null,
   sortKey: over.sortKey ?? null,
+  blockers: over.blockers ?? [],
 });
 
 // Records reschedule calls so tests can assert the scheduler wiring.
@@ -67,11 +67,11 @@ const projectRow = (id: string, over: Partial<Project> = {}): Project => ({
 function setApi(
   tasks: Task[] = [],
   projects: Project[] = [],
-  waits: WaitingCondition[] = [],
+  conditions: WaitingCondition[] = [],
 ) {
   rescheduled.length = 0;
   moved.length = 0;
-  const { data } = createInMemoryTodoData({ tasks, projects, waits });
+  const { data } = createInMemoryTodoData({ tasks, projects, conditions });
   const replica = data.replica!;
   h.replica = replica;
   const reschedule = replica.tasks.reschedule;
@@ -141,32 +141,21 @@ describe("HomePage", () => {
     expect(screen.getByText("🎓")).toBeInTheDocument();
   });
 
-  it("shows arrived Project Tasks despite an unresolved After relationship", async () => {
-    setApi(
-      [
-        taskRow("1", "pack boxes", {
-          parent: projectParent("p"),
-          showUpDate: "2023-01-01",
-        }),
-      ],
-      [projectRow("p", { title: "Move house" })],
-      [
-        {
-          id: "dependency",
-          projectId: "p",
-          kind: "project-status",
-          text: null,
-          refId: "missing-prerequisite",
-          targetStatus: "done",
-          resolvedAt: null,
-          createdAt: "2023-01-01T00:00:00.000Z",
-        },
-      ],
-    );
+  it("keeps a blocked task off Home and says when completing its blocker brings it back", async () => {
+    setApi([
+      taskRow("1", "find the decree", { parent: projectParent("p"), sortKey: "a0" }),
+      taskRow("2", "send the documents", { parent: projectParent("p"), sortKey: "a1", showUpDate: "2023-01-01",
+        blockers: [{ kind: "task", taskId: "1" }] }),
+    ], [projectRow("p", { title: "Divorce" })]);
     render(<HomePage />, { wrapper: MemoryRouter });
 
-    expect(await screen.findByText("pack boxes")).toBeInTheDocument();
-    expect(screen.queryByText("Nothing needs attention right now")).toBeNull();
+    await screen.findByText("find the decree");
+    expect(screen.queryByText("send the documents")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: 'Complete "find the decree"' }));
+    });
+    expect(defaultToastController.getSnapshot()[0]?.description).toBe("“send the documents” is now on Home");
+    expect(await screen.findByText("send the documents")).toBeInTheDocument();
   });
 
   it("adds a loose task from the default Task quick-add", async () => {
@@ -274,11 +263,8 @@ describe("HomePage", () => {
     expect(defaultToastController.getSnapshot()).toHaveLength(0);
   });
 
-  it("files a dateless task to a Waiting project off Home, with a toast", async () => {
-    setApi([], [projectRow("p", { title: "Diploma", icon: "🎓" })], [{
-      id: "w", projectId: "p", kind: "free-text", text: "Grades", refId: null,
-      targetStatus: null, createdAt: "2026-01-01T00:00:00.000Z", resolvedAt: null,
-    }]);
+  it("files a dateless task to a Backlog project off Home, with a toast", async () => {
+    setApi([], [projectRow("p", { title: "Diploma", icon: "🎓", state: "backlog" })]);
     render(<HomePage />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole("button", { name: "Add to a project" }));
     fireEvent.click(await screen.findByRole("button", { name: "Diploma" }));
@@ -318,12 +304,12 @@ describe("HomePage", () => {
     ]);
     render(<HomePage />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('button', { name: 'Add to a project' }));
-    expect(screen.getByRole('button', { name: 'Active, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No next step, 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Backlog, 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add to a project' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit "Loose task"' }));
     fireEvent.click(screen.getByRole('button', { name: 'Project' }));
-    expect(screen.getByRole('button', { name: 'Active, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No next step, 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Future project' })).toBeInTheDocument();
   });
 
@@ -516,30 +502,6 @@ describe("HomePage", () => {
 
     await waitFor(() => expect(rescheduled.length).toBe(1));
     expect(rescheduled[0].id).toBe("1");
-  });
-
-  it("groups eligible After targets in both Project detail selectors", async () => {
-    setApi([], [projectRow('source'), projectRow('target'),
-      ...Array.from({ length: 6 }, (_, i) => projectRow(`backlog ${i}`, { state: 'backlog' }))], [
-      { id: 'link', projectId: 'source', kind: 'project-status', text: null,
-        refId: 'target', targetStatus: 'done', createdAt: '2023-01-01', resolvedAt: null },
-    ]);
-    render(<MemoryRouter initialEntries={['/projects/source']}>
-      <Routes><Route path="/projects/:id" element={<ProjectDetailPage />} /></Routes>
-    </MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to source' }));
-    fireEvent.click(screen.getByRole('button', { name: 'After project' }));
-    expect(await screen.findByRole('button', { name: 'Backlog, 6' })).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Filter After projects' }),
-      { target: { value: 'backlog 5' } });
-    expect(screen.getByRole('button', { name: 'backlog 5' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'target' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add After project' }));
-    expect(screen.getByRole('button', { name: 'Backlog, 6' })).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Filter After projects' }),
-      { target: { value: 'backlog 5' } });
-    expect(screen.getByRole('button', { name: 'backlog 5' })).toBeInTheDocument();
   });
 
   it("moves a loose task into a project and keeps the detail sheet open", async () => {

@@ -1,20 +1,20 @@
 import { taskCompletionMessage } from "@zero/agent-core";
-import { restockWithUndo, taskCompletion, undoableAction, type Project, type Task, type TaskdoReplica } from "@zero/agent-core";
+import { markReleased, releaseFor, restockWithUndo, taskCompletion, undoableAction, type BlockerData, type Project, type Task, type TaskdoReplica } from "@zero/agent-core";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { PillCountSheet } from "@/components/pill-count-sheet";
-import { useTodoAdd } from "@/components/todo-composer";
+import { WaitAfterSheet, type WaitAfter } from "@/components/wait-after-sheet";
 
-export function useTaskCompletionFeedback({ replica, projects, today, onError }: {
+export function useTaskCompletionFeedback({ replica, projects, data, today, onError }: {
   replica: TaskdoReplica;
   projects: Project[];
+  data: BlockerData;
   today: string;
   onError: (message: string) => void;
 }) {
   const navigate = useNavigate();
-  const [waitingProjectId, setWaitingProjectId] = useState<string>();
+  const [waitAfter, setWaitAfter] = useState<WaitAfter | null>(null);
   const [restocking, setRestocking] = useState<{ taskId: string; medicineId: string } | null>(null);
-  const add = useTodoAdd({ replica, projectId: waitingProjectId, initialKind: "waiting" });
   const complete = (task: Task) => {
     const completion = taskCompletion(task);
     if (completion.kind === "restock") {
@@ -22,12 +22,18 @@ export function useTaskCompletionFeedback({ replica, projects, today, onError }:
       return;
     }
     const project = projects.find((candidate) => candidate.id === completion.projectId);
+    // Computed before the write, so the toast can say where released Tasks went.
+    const release = releaseFor(replica, { kind: "task-completed", id: task.id }, today);
     undoableAction({
       message: () => taskCompletionMessage(replica.tasks.collection.get(task.id), today),
-      description: project ? `${project.icon} ${project.title}` : undefined,
-      descriptionAction: project ? { accessibilityLabel: `Open project ${project.title}`, onPress: () => void navigate(`/projects/${project.id}`) } : undefined,
-      secondaryAction: project ? { label: "Waiting for…", onPress: () => { setWaitingProjectId(project.id); add.open("waiting"); } } : undefined,
-      act: () => replica.tasks.complete(task.id, today),
+      description: release.line ?? (project ? `${project.icon} ${project.title}` : undefined),
+      descriptionAction: project && !release.line ? { accessibilityLabel: `Open project ${project.title}`, onPress: () => void navigate(`/projects/${project.id}`) } : undefined,
+      secondaryAction: project ? { label: "Waiting…", accessibilityLabel: `What ${project.title} waits for now`, onPress: () => setWaitAfter({ project, completed: task }) } : undefined,
+      act: () => {
+        const tx = replica.tasks.complete(task.id, today);
+        markReleased(release.ids);
+        return tx;
+      },
       undo: () => task.recurrence ? replica.tasks.undoOccurrence(task, today) : replica.tasks.reopen(task),
       onError,
     });
@@ -39,5 +45,11 @@ export function useTaskCompletionFeedback({ replica, projects, today, onError }:
       setRestocking(null);
       void restockWithUndo({ replica, medicineId: restocking.medicineId, amount, taskId: restocking.taskId, onError });
     }} /> : null;
-  return { complete, composer: <>{add.composer}{restockSheet}</> };
+  return {
+    complete,
+    composer: <>
+      <WaitAfterSheet target={waitAfter} data={data} replica={replica} onClose={() => setWaitAfter(null)} onError={onError} />
+      {restockSheet}
+    </>,
+  };
 }

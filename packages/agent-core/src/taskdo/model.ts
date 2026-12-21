@@ -3,17 +3,18 @@ import { generateKeyBetween } from "fractional-indexing";
 import type { MergeableStore, Row } from "tinybase";
 
 import { RecordingModel } from "../recordings/model";
+import { blockerIndex, blockerRefusal, parentRefusal, type BlockerRefusal } from "../tasks/blockers";
 import { unreachableParent } from "../tasks/parent";
+import { blockersCellValue, readBlockersCell, sameBlocker } from "./task-blockers-cell";
 import { parentCellValue, readParentCell } from "./task-parent-cell";
 import type {
   Project,
-  ProjectAfter,
-  ProjectAfterConflict,
-  ProjectAttention,
   ProjectState,
   Task,
+  TaskBlocker,
   TaskParent,
   TodoIssue,
+  WaitingCondition,
 } from "./types";
 
 export type TodoModelResult<T, Conflict extends string = never> =
@@ -23,8 +24,18 @@ export type TodoModelResult<T, Conflict extends string = never> =
 export type TodoProjection = {
   tasks: Task[];
   projects: Project[];
-  conditions: ProjectAttention[];
+  conditions: WaitingCondition[];
   issues: TodoIssue[];
+};
+
+export type { BlockerRefusal };
+
+// What waitFor wrote, so undoWaitFor can take exactly that back.
+export type WaitForResult = {
+  conditionId: string;
+  createdCondition: boolean;
+  blockedTaskIds: string[];
+  createdTaskId: string | null;
 };
 
 export type ProjectDefaults = {
@@ -45,6 +56,7 @@ export type TaskInput = {
   completedAt?: string | null;
   sortKey?: string | null;
   createdAt?: string;
+  blockers?: TaskBlocker[];
 };
 
 export type ProjectInput = ProjectDefaults & { id: string; title: string };
@@ -131,6 +143,7 @@ export class TodoModel {
       parent: this.readParent(row),
       recordingId: typeof row.recordingId === "string" && this.recordingExists(row.recordingId) ? row.recordingId : null,
       sortKey: typeof row.sortKey === "string" ? row.sortKey : null,
+      blockers: readBlockersCell(row),
     };
   }
 
@@ -173,75 +186,30 @@ export class TodoModel {
     put(this.store, "tasks", id, "parent", parentCellValue(parent));
   }
 
-  private getCondition(id: string): ProjectAttention | null {
+  // A free-text row is a Waiting condition. Rows written before conditions left
+  // Projects keep a projectId cell that is ignored; After rows (project-status) are not read.
+  private getCondition(id: string): WaitingCondition | null {
     if (!this.store.hasRow("conditions", id)) return null;
     const row = this.store.getRow("conditions", id);
-    if (typeof row.projectId !== "string" || typeof row.createdAt !== "string") return null;
-    const resolvedAt = typeof row.resolvedAt === "string" ? row.resolvedAt : null;
-    if (row.kind === "free-text" && typeof row.text === "string") {
-      return { id, projectId: row.projectId, kind: "free-text", text: row.text,
-        refId: null, targetStatus: null, resolvedAt, createdAt: row.createdAt };
-    }
-    if (row.kind === "project-status" && typeof row.refId === "string" && row.targetStatus === "done") {
-      return { id, projectId: row.projectId, kind: "project-status", text: null,
-        refId: row.refId, targetStatus: "done", resolvedAt, createdAt: row.createdAt };
-    }
-    return null;
+    if (row.kind !== "free-text" || typeof row.text !== "string" || typeof row.createdAt !== "string") return null;
+    return { id, text: row.text, resolvedAt: typeof row.resolvedAt === "string" ? row.resolvedAt : null, createdAt: row.createdAt };
   }
 
-  private reaches(source: string, destination: string, edges: ProjectAfter[]): boolean {
-    const next = new Map<string, string[]>();
-    for (const edge of edges) next.set(edge.projectId, [...(next.get(edge.projectId) ?? []), edge.refId]);
-    const pending = [source];
-    const visited = new Set<string>();
-    while (pending.length) {
-      const id = pending.pop()!;
-      if (id === destination) return true;
-      if (visited.has(id)) continue;
-      visited.add(id);
-      pending.push(...(next.get(id) ?? []));
-    }
-    return false;
-  }
-
-  private classifyConditions(): { open: ProjectAttention[]; issues: TodoIssue[] } {
-    const open: ProjectAttention[] = [];
-    const acceptedAfters: ProjectAfter[] = [];
+  private classifyConditions(): { open: WaitingCondition[]; issues: TodoIssue[] } {
+    const open: WaitingCondition[] = [];
     const issues: TodoIssue[] = [];
     for (const [id, row] of Object.entries(this.store.getTable("conditions")).sort(([a], [b]) => a.localeCompare(b))) {
-      const projectId = typeof row.projectId === "string" ? row.projectId : null;
-      const refId = typeof row.refId === "string" ? row.refId : null;
-      const issue = (reason: Extract<TodoIssue, { table: "conditions" }>["reason"]) =>
-        issues.push({ table: "conditions", id, projectId, refId, reason });
-      if (!projectId || typeof row.createdAt !== "string" ||
+      if (row.kind === "project-status") continue;
+      if (row.kind !== "free-text" || typeof row.createdAt !== "string" ||
           (row.resolvedAt !== undefined && typeof row.resolvedAt !== "string")) {
-        issue("invalid-condition");
+        issues.push({ table: "conditions", id, reason: "invalid-condition" });
         continue;
       }
-      if (!this.getProject(projectId)) { issue("missing-source"); continue; }
-      if (row.kind === "free-text") {
-        if (typeof row.text !== "string" || !row.text.trim() || refId || row.targetStatus) issue("invalid-waiting");
-        else if (!row.resolvedAt) open.push({ id, projectId, kind: "free-text", text: row.text,
-          refId: null, targetStatus: null, resolvedAt: null, createdAt: row.createdAt });
+      if (typeof row.text !== "string" || !row.text.trim()) {
+        issues.push({ table: "conditions", id, reason: "invalid-waiting" });
         continue;
       }
-      if (row.kind !== "project-status" || !refId || row.targetStatus !== "done" || row.text) {
-        issue("invalid-after");
-        continue;
-      }
-      const target = this.getProject(refId);
-      if (!target) { issue("missing-target"); continue; }
-      if (projectId === refId) { issue("self"); continue; }
-      if (row.resolvedAt) continue;
-      if (target.state === "done") { issue("target-done"); continue; }
-      if (acceptedAfters.some((edge) => edge.projectId === projectId && edge.refId === refId)) {
-        issue("duplicate"); continue;
-      }
-      if (this.reaches(refId, projectId, acceptedAfters)) { issue("cycle"); continue; }
-      const after: ProjectAfter = { id, projectId, kind: "project-status", text: null,
-        refId, targetStatus: "done", resolvedAt: null, createdAt: row.createdAt };
-      acceptedAfters.push(after);
-      open.push(after);
+      if (!row.resolvedAt) open.push({ id, text: row.text, resolvedAt: null, createdAt: row.createdAt });
     }
     open.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     return { open, issues };
@@ -323,28 +291,13 @@ export class TodoModel {
     const before = this.getProject(id);
     if (!before) return conflict("missing-project");
     if (before.state === state) return success(before, false);
-    const now = this.timestamp();
-    this.store.transaction(() => {
-      this.store.setCell("projects", id, "state", state);
-      if (before.state !== "done" && state !== "done") return;
-      for (const [conditionId, row] of Object.entries(this.store.getTable("conditions"))) {
-        if (row.kind !== "project-status" || row.refId !== id) continue;
-        if (state === "done" && !row.resolvedAt) {
-          this.store.setCell("conditions", conditionId, "resolvedAt", now);
-          this.store.setCell("conditions", conditionId, "settledByTarget", true);
-        } else if (before.state === "done" && state !== "done" && row.settledByTarget === true) {
-          this.store.delCell("conditions", conditionId, "resolvedAt");
-          this.store.delCell("conditions", conditionId, "settledByTarget");
-        }
-      }
-    });
+    this.store.setCell("projects", id, "state", state);
     return success(this.getProject(id)!, true);
   }
 
-  deleteProject(id: string): TodoModelResult<{ tasks: number; conditions: number; afters: number }> {
+  // Deletes the Project and its Tasks. Conditions belong to no Project and stay.
+  deleteProject(id: string): TodoModelResult<{ tasks: number }> {
     let tasks = 0;
-    let conditions = 0;
-    let afters = 0;
     let changed = false;
     this.store.transaction(() => {
       if (!this.getProject(id)) return;
@@ -354,53 +307,27 @@ export class TodoModel {
         const parent = readParentCell(row);
         if (parent?.kind === "project" && parent.projectId === id) { this.store.delRow("tasks", taskId); tasks++; }
       }
-      for (const [conditionId, row] of Object.entries(this.store.getTable("conditions"))) {
-        if (row.projectId === id || row.refId === id) {
-          this.store.delRow("conditions", conditionId);
-          if (row.kind === "project-status") afters++;
-          else conditions++;
-        }
-      }
     });
-    return success({ tasks, conditions, afters }, changed);
+    return success({ tasks }, changed);
   }
 
-  createWaiting(id: string, projectId: string, text: string, createdAt = this.timestamp()): TodoModelResult<ProjectAttention, "id-conflict" | "missing-project"> {
+  createWaiting(id: string, text: string, createdAt = this.timestamp()): TodoModelResult<WaitingCondition, "id-conflict"> {
     const existing = this.getCondition(id);
     if (existing) return success(existing, false);
     if (this.store.hasRow("conditions", id)) return conflict("id-conflict");
-    if (!this.getProject(projectId)) return conflict("missing-project");
-    this.store.setRow("conditions", id, { projectId, kind: "free-text", text, createdAt });
+    this.store.setRow("conditions", id, { kind: "free-text", text, createdAt });
     return success(this.getCondition(id)!, true);
   }
 
-  createAfter(id: string, projectId: string, refId: string, createdAt = this.timestamp()): TodoModelResult<ProjectAfter, ProjectAfterConflict> {
-    const existing = this.getCondition(id);
-    if (existing?.kind === "project-status" && existing.projectId === projectId && existing.refId === refId) {
-      return success(existing, false);
-    }
-    if (this.store.hasRow("conditions", id)) return conflict("id-conflict");
-    if (!this.getProject(projectId)) return conflict("missing-source");
-    const target = this.getProject(refId);
-    if (!target) return conflict("missing-target");
-    if (target.state === "done") return conflict("target-done");
-    if (projectId === refId) return conflict("self");
-    const afters = this.classifyConditions().open.filter((condition): condition is ProjectAfter => condition.kind === "project-status");
-    if (afters.some((after) => after.projectId === projectId && after.refId === refId)) return conflict("duplicate");
-    if (this.reaches(refId, projectId, afters)) return conflict("cycle");
-    this.store.setRow("conditions", id, { projectId, kind: "project-status", refId, targetStatus: "done", createdAt });
-    return success(this.getCondition(id)! as ProjectAfter, true);
-  }
-
-  resolveWaiting(id: string): TodoModelResult<ProjectAttention, "missing-condition"> {
+  resolveWaiting(id: string): TodoModelResult<WaitingCondition, "missing-condition"> {
     const existing = this.getCondition(id);
     if (!existing) return conflict("missing-condition");
-    if (existing.kind !== "free-text" || existing.resolvedAt) return success(existing, false);
+    if (existing.resolvedAt) return success(existing, false);
     this.store.setCell("conditions", id, "resolvedAt", this.timestamp());
     return success(this.getCondition(id)!, true);
   }
 
-  setConditionResolvedAt(id: string, resolvedAt: string | null): TodoModelResult<ProjectAttention, "missing-condition"> {
+  setConditionResolvedAt(id: string, resolvedAt: string | null): TodoModelResult<WaitingCondition, "missing-condition"> {
     if (!this.getCondition(id)) return conflict("missing-condition");
     put(this.store, "conditions", id, "resolvedAt", resolvedAt);
     return success(this.getCondition(id)!, true);
@@ -412,13 +339,103 @@ export class TodoModel {
     return success(undefined, true);
   }
 
-  createTask(input: TaskInput): TodoModelResult<Task, "id-conflict" | "missing-project" | "missing-recording"> {
+  // Checks the entries the Task does not hold yet, one after another, so two
+  // new entries cannot form a loop between them.
+  private refuseBlockers(task: { id: string; parent: TaskParent | null; blockers: TaskBlocker[] },
+    next: readonly TaskBlocker[]): BlockerRefusal | null {
+    const index = blockerIndex(this.project());
+    const accepted = task.blockers.filter((entry) => next.some((candidate) => sameBlocker(candidate, entry)));
+    for (const blocker of next) {
+      if (accepted.some((entry) => sameBlocker(entry, blocker))) continue;
+      const refusal = blockerRefusal(index, { ...task, blockers: accepted }, blocker);
+      if (refusal) return refusal;
+      accepted.push(blocker);
+    }
+    return null;
+  }
+
+  private refuseParent(task: Task, parent: TaskParent | null | undefined): "cycle" | null {
+    if (parent === undefined || parent?.kind !== "project") return null;
+    const current = task.parent?.kind === "project" ? task.parent.projectId : null;
+    if (current === parent.projectId) return null;
+    return parentRefusal(this.project(), task, parent.projectId);
+  }
+
+  addTaskBlocker(taskId: string, blocker: TaskBlocker): TodoModelResult<Task, "missing-task" | Exclude<BlockerRefusal, "duplicate">> {
+    const task = this.getTask(taskId);
+    if (!task) return conflict("missing-task");
+    if (task.blockers.some((entry) => sameBlocker(entry, blocker))) return success(task, false);
+    const refusal = this.refuseBlockers(task, [...task.blockers, blocker]);
+    if (refusal && refusal !== "duplicate") return conflict(refusal);
+    put(this.store, "tasks", taskId, "blockers", blockersCellValue([...task.blockers, blocker]));
+    return success(this.getTask(taskId)!, true);
+  }
+
+  removeTaskBlocker(taskId: string, blocker: TaskBlocker): TodoModelResult<Task, "missing-task"> {
+    const task = this.getTask(taskId);
+    if (!task) return conflict("missing-task");
+    const rest = task.blockers.filter((entry) => !sameBlocker(entry, blocker));
+    if (rest.length === task.blockers.length) return success(task, false);
+    put(this.store, "tasks", taskId, "blockers", blockersCellValue(rest));
+    return success(this.getTask(taskId)!, true);
+  }
+
+  // Makes Tasks wait for a condition in one transaction: an existing open
+  // condition, or a new one from text. With newTask, creates that Task waiting for it.
+  waitFor(
+    target: { conditionId: string } | { id: string; text: string },
+    taskIds: readonly string[],
+    newTask?: TaskInput,
+  ): TodoModelResult<WaitForResult, "missing-blocker" | "missing-task" | "id-conflict" | "missing-project"> {
+    if ("conditionId" in target) {
+      const existing = this.getCondition(target.conditionId);
+      if (!existing || existing.resolvedAt) return conflict("missing-blocker");
+    } else if (this.store.hasRow("conditions", target.id)) return conflict("id-conflict");
+    const tasks = taskIds.map((id) => this.getTask(id));
+    if (tasks.some((task) => !task)) return conflict("missing-task");
+    if (newTask && this.store.hasRow("tasks", newTask.id)) return conflict("id-conflict");
+    if (newTask && this.parentMissing(newTask.parent)) return conflict("missing-project");
+    const conditionId = "conditionId" in target ? target.conditionId : target.id;
+    const blocker: TaskBlocker = { kind: "waiting", conditionId };
+    const result: WaitForResult = { conditionId, createdCondition: !("conditionId" in target), blockedTaskIds: [], createdTaskId: null };
+    this.store.transaction(() => {
+      if (!("conditionId" in target)) this.createWaiting(target.id, target.text);
+      for (const task of tasks as Task[]) {
+        if (task.blockers.some((entry) => sameBlocker(entry, blocker))) continue;
+        put(this.store, "tasks", task.id, "blockers", blockersCellValue([...task.blockers, blocker]));
+        result.blockedTaskIds.push(task.id);
+      }
+      if (newTask) {
+        this.insertTask({ ...newTask, blockers: [blocker] });
+        result.createdTaskId = newTask.id;
+      }
+    });
+    return success(result, true);
+  }
+
+  undoWaitFor(result: WaitForResult): TodoModelResult<void> {
+    const blocker: TaskBlocker = { kind: "waiting", conditionId: result.conditionId };
+    this.store.transaction(() => {
+      for (const id of result.blockedTaskIds) this.removeTaskBlocker(id, blocker);
+      if (result.createdTaskId) this.store.delRow("tasks", result.createdTaskId);
+      if (result.createdCondition) this.deleteCondition(result.conditionId);
+    });
+    return success(undefined, true);
+  }
+
+  createTask(input: TaskInput): TodoModelResult<Task, "id-conflict" | "missing-project" | "missing-recording" | BlockerRefusal> {
     if (this.store.hasRow("tasks", input.id)) {
       const existing = this.getTask(input.id);
       return existing ? success(existing, false) : conflict("id-conflict");
     }
     if (this.parentMissing(input.parent)) return conflict("missing-project");
     if (this.recordingMissing(input.recordingId)) return conflict("missing-recording");
+    const refusal = this.refuseBlockers({ id: input.id, parent: input.parent ?? null, blockers: [] }, input.blockers ?? []);
+    if (refusal) return conflict(refusal);
+    return success(this.insertTask(input), true);
+  }
+
+  private insertTask(input: TaskInput): Task {
     const keys = Object.values(this.store.getTable("tasks"))
       .flatMap((row) => typeof row.sortKey === "string" ? [row.sortKey] : []).sort().reverse();
     let sortKey = TodoModel.orderKeyBetween(null, null);
@@ -437,14 +454,18 @@ export class TodoModel {
       ...(input.recurrence ? { recurrence: JSON.stringify(input.recurrence) } : {}),
       ...(recurrenceDate ? { recurrenceDate } : {}),
       ...(input.completedAt ? { completedAt: input.completedAt } : {}),
+      ...(input.blockers?.length ? { blockers: blockersCellValue(input.blockers)! } : {}),
     });
-    return success(this.getTask(input.id)!, true);
+    return this.getTask(input.id)!;
   }
 
+  // Puts back a Task as it was, blockers included: a blocker whose target is
+  // gone reads as released, so restoring needs no checks on them.
   restoreTask(task: Task): TodoModelResult<Task, "id-conflict" | "missing-project" | "missing-recording"> {
     if (this.parentMissing(task.parent)) return conflict("missing-project");
     if (!this.store.hasRow("tasks", task.id)) {
-      return this.createTask({ ...task, recordingId: this.recordingMissing(task.recordingId) ? null : task.recordingId, completedAt: null });
+      const recordingId = this.recordingMissing(task.recordingId) ? null : task.recordingId;
+      return success(this.insertTask({ ...task, recordingId, completedAt: null }), true);
     }
     const existing = this.getTask(task.id);
     if (!existing || !existing.completedAt) return conflict("id-conflict");
@@ -456,10 +477,12 @@ export class TodoModel {
     return success(this.getTask(task.id)!, true);
   }
 
-  patchTask(id: string, fields: { text?: string; showUpDate?: string | null; sortKey?: string; parent?: TaskParent | null; recordingId?: string | null }): TodoModelResult<Task, "missing-task" | "missing-project" | "missing-recording"> {
-    if (!this.getTask(id)) return conflict("missing-task");
+  patchTask(id: string, fields: { text?: string; showUpDate?: string | null; sortKey?: string; parent?: TaskParent | null; recordingId?: string | null }): TodoModelResult<Task, "missing-task" | "missing-project" | "missing-recording" | "cycle"> {
+    const task = this.getTask(id);
+    if (!task) return conflict("missing-task");
     if (this.parentMissing(fields.parent)) return conflict("missing-project");
     if (this.recordingMissing(fields.recordingId)) return conflict("missing-recording");
+    if (this.refuseParent(task, fields.parent)) return conflict("cycle");
     this.store.transaction(() => {
       for (const [key, value] of Object.entries(fields)) {
         if (key === "parent") this.writeParent(id, value as TaskParent | null);
@@ -469,15 +492,21 @@ export class TodoModel {
     return success(this.getTask(id)!, true);
   }
 
-  updateTask(id: string, fields: Partial<Omit<Task, "id" | "createdAt">>): TodoModelResult<Task, "missing-task" | "missing-project" | "invalid-recurrence"> {
+  updateTask(id: string, fields: Partial<Omit<Task, "id" | "createdAt">>): TodoModelResult<Task, "missing-task" | "missing-project" | "invalid-recurrence" | BlockerRefusal> {
     const task = this.getTask(id);
     if (!task) return conflict("missing-task");
     if (("completedAt" in fields || "recurrenceDate" in fields) &&
         this.store.hasCell("tasks", id, "recurrence") && !task.recurrence) return conflict("invalid-recurrence");
     if (this.parentMissing(fields.parent)) return conflict("missing-project");
+    if (this.refuseParent(task, fields.parent)) return conflict("cycle");
+    if (fields.blockers) {
+      const refusal = this.refuseBlockers({ ...task, parent: fields.parent === undefined ? task.parent : fields.parent }, fields.blockers);
+      if (refusal) return conflict(refusal);
+    }
     this.store.transaction(() => {
       for (const [key, value] of Object.entries(fields)) {
         if (key === "parent") { this.writeParent(id, value as TaskParent | null); continue; }
+        if (key === "blockers") { put(this.store, "tasks", id, key, blockersCellValue(value as TaskBlocker[])); continue; }
         put(this.store, "tasks", id, key, key === "recurrence" && value ? JSON.stringify(value) : value as string | null | undefined);
       }
     });
@@ -570,22 +599,16 @@ export class TodoModel {
       });
       return true;
     }
-    if (issue.table === "conditions" && ["missing-target", "target-done", "self", "duplicate", "cycle"].includes(issue.reason)) {
-      this.store.delRow("conditions", issue.id);
-      return true;
-    }
     return false;
   }
 }
 
 export type {
-  ManualWaitingCondition,
   Project,
-  ProjectAfter,
-  ProjectAfterConflict,
-  ProjectAttention,
   ProjectState,
   Task,
+  TaskBlocker,
   TaskParent,
   TodoIssue,
+  WaitingCondition,
 } from "./types";

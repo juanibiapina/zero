@@ -29,6 +29,8 @@ import { useResolveClassNames } from 'uniwind';
 
 import { ChecklistDivider, ChecklistPressable, ReorderableChecklist } from '@/components/reorderable-checklist';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/cn';
+import { useReleaseFlash } from '@/lib/release-flash';
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const SWIPE_THRESHOLD = 140;
@@ -42,6 +44,8 @@ export type TaskRowPresentation = {
   icon?: string | null;
   caption?: string | null;
   accessibilityLabel?: string;
+  // A blocked Task: dimmed, with a dashed check; caption carries the reason.
+  blocked?: boolean;
 };
 
 type TaskSwipeAction = 'postpone-tomorrow' | 'schedule-today';
@@ -66,6 +70,8 @@ function TaskRow({
   const x = useSharedValue(0);
   const startX = useSharedValue(0);
   const surfaceStyle = useResolveClassNames('bg-background');
+  const flash = useReleaseFlash(item.id);
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.get() }));
 
   const pan = useMemo(
     () =>
@@ -139,7 +145,14 @@ function TaskRow({
         </View>
         <GestureDetector gesture={pan}>
           <Animated.View style={[surfaceStyle, rowStyle]}>
+            <Animated.View
+              pointerEvents="none"
+              importantForAccessibility="no-hide-descendants"
+              style={[StyleSheet.absoluteFill, flashStyle]}
+              className="bg-accent-soft"
+            />
             <ChecklistPressable
+              dashed={presentation.blocked}
               accessibilityLabel={
                 [presentation.accessibilityLabel ?? `Edit "${item.text}"`, taskRecurrenceLabel(item)].filter(Boolean).join(', ')
               }
@@ -151,11 +164,11 @@ function TaskRow({
                 {presentation.icon != null ? (
                   <Text className="text-[16px]">{presentation.icon}</Text>
                 ) : null}
-                <Text className="flex-1">{item.text}</Text>
+                <Text className={cn('flex-1', presentation.blocked && 'text-foreground-secondary')}>{item.text}</Text>
               </View>
               <TaskRecurrence task={item} />
               {presentation.caption ? (
-                <Text variant="caption">{presentation.caption}</Text>
+                <Text variant="caption" numberOfLines={1}>{presentation.caption}</Text>
               ) : null}
             </ChecklistPressable>
           </Animated.View>

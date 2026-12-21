@@ -22,7 +22,7 @@ export type Project = {
   icon: string;
   description: string | null;
   state: ProjectState;
-  attention?: "active" | "waiting" | "after" | "backlog" | "done";
+  attention?: "active" | "waiting" | "no-next-step" | "backlog" | "done";
   createdAt: string;
 };
 

@@ -12,7 +12,7 @@ describe("in-memory TaskDO replica", () => {
       tasks: [{
         id: "orphan", text: "Orphan", parent: projectParent("missing"), showUpDate: null,
         recurrence: null, recurrenceDate: null,
-        completedAt: null, createdAt: "2026-09-25T10:00:00.000Z", recordingId: null, sortKey: null,
+        completedAt: null, createdAt: "2026-09-25T10:00:00.000Z", recordingId: null, sortKey: null, blockers: [],
       }],
     });
 
@@ -44,19 +44,15 @@ describe("in-memory TaskDO replica", () => {
       tasks: [{
         id: "task", text: "Task", parent: projectParent("project"), showUpDate: null,
         recurrence: null, recurrenceDate: null,
-        completedAt: null, createdAt: "2026-09-25T10:00:00.000Z", recordingId: null, sortKey: null,
+        completedAt: null, createdAt: "2026-09-25T10:00:00.000Z", recordingId: null, sortKey: null, blockers: [],
       }],
-      waits: [{
-        id: "wait", projectId: "project", kind: "free-text", text: "Reply",
-        refId: null, targetStatus: null, resolvedAt: null,
-        createdAt: "2026-09-25T10:00:00.000Z",
-      }],
+      conditions: [{ id: "wait", text: "Reply", resolvedAt: null, createdAt: "2026-09-25T10:00:00.000Z" }],
     });
 
     expect(replica.snapshot()).toMatchObject({
       projects: [{ id: "project" }],
       tasks: [{ id: "task", parent: { kind: "project", projectId: "project" }, recurrence: null, recurrenceDate: null }],
-      conditions: [{ id: "wait", projectId: "project" }],
+      conditions: [{ id: "wait", text: "Reply" }],
     });
     await Promise.all([
       replica.tasks.collection.preload(),

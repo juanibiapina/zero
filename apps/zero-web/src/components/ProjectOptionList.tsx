@@ -4,6 +4,7 @@ import {
   projectStatusSections,
   type Project,
   type ProjectDisplayStatus,
+  type Task,
   type WaitingCondition,
 } from "@zero/agent-core";
 import { Input } from "@/components/ui/input";
@@ -11,27 +12,25 @@ import { cn } from "@/lib/utils";
 
 export function ProjectOptionList({
   projects,
+  tasks,
   conditions,
-  afterSourceProjectId,
   selectedProjectId,
   showNoProject = false,
-  emptyCopy,
   onPick,
 }: {
   projects: Project[];
+  tasks: Task[];
   conditions: WaitingCondition[];
-  afterSourceProjectId?: string;
   selectedProjectId?: string | null;
   showNoProject?: boolean;
-  emptyCopy?: string;
   onPick: (projectId: string | null) => void;
 }) {
   const [filter, setFilter] = useState("");
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
   const sections = useMemo(() => projectStatusSections({
-    projects, conditions, filter, collapseOverride, afterSourceProjectId,
+    projects, tasks, conditions, filter, collapseOverride,
     startExpanded: true,
-  }), [projects, conditions, filter, collapseOverride, afterSourceProjectId]);
+  }), [projects, tasks, conditions, filter, collapseOverride]);
   const searching = filter.trim().length > 0;
 
   return (
@@ -39,9 +38,8 @@ export function ProjectOptionList({
       <Input
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
-        autoFocus={afterSourceProjectId != null}
         autoComplete="off"
-        aria-label={afterSourceProjectId == null ? "Filter projects" : "Filter After projects"}
+        aria-label="Filter projects"
         placeholder="Filter projects"
         className="mb-2 h-11"
       />
@@ -58,10 +56,8 @@ export function ProjectOptionList({
         </button>
       )}
       <div className="max-h-72 overflow-y-auto">
-        {sections.length === 0 && (searching || emptyCopy) && (
-          <p className="px-3 py-3 text-sm text-muted-foreground">
-            {searching ? "No matching projects" : emptyCopy}
-          </p>
+        {sections.length === 0 && searching && (
+          <p className="px-3 py-3 text-sm text-muted-foreground">No matching projects</p>
         )}
         {sections.map((section) => (
           <section key={section.status}>

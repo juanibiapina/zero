@@ -38,12 +38,23 @@ client-facing errors and recovery actions, and waits for local persistence
 before reporting a transaction persisted. Current clients do not open retired todo caches or
 outboxes, and upgrades leave those legacy files and browser databases untouched.
 Project deletion tombstones the Project and removes its known children.
-REST also edits Projects and creates/resolves/deletes manual Waiting and After
-rows. Done/reopen settles/restores Afters. A late offline child or
+REST also edits Projects. A late offline child or
 arbitrary missing-Project reference remains in the raw replica but appears as
 loose work in Task REST, with the original relationship listed at
-`/api/task-recoveries`. Invalid or cyclic raw After rows remain in the replica
+`/api/task-recoveries`. Invalid condition rows remain in the replica
 and appear in the same recovery report instead of in the accepted open list.
+
+A Task's blockers are one JSON cell on its row, `blockers`: a list of
+`{ kind: "task", taskId }`, `{ kind: "project", projectId }`, and
+`{ kind: "waiting", conditionId }`. One cell keeps each entry's kind and id
+together; two devices that edit the same Task's blockers offline resolve by last
+writer wins, like `parent`. Whether a blocker is open is derived on read, so a
+missing target reads as released and Undo of a completion, a resolve, or a Done
+needs no bookkeeping. A resolved entry stays in the cell. Entries this build
+cannot parse are dropped on read. A Waiting condition is a `conditions` row with
+`kind: "free-text"`, `text`, `createdAt`, and `resolvedAt`. Rows written
+before conditions left Projects keep a `projectId` cell that is ignored, and
+After rows (`kind: "project-status"`) are no longer read.
 REST also handles Task dates, ordering, completion/Undo, and recurrence
 with retry-safe occurrence cursors. Invalid synced recurrence stays in the raw
 replica, appears in the recovery report, and blocks occurrence completion. The
@@ -158,7 +169,7 @@ A Task's parent is one typed union in code, in storage, over MCP, and over the T
 
 A Task that came from a Recording stores the Recording's id in a `recordingId` cell. The Recording row is not touched, so the link from a Recording to its Tasks is computed by scanning `tasks`. A `recordingId` whose Recording is deleted or invalid reads as null and the cell stays; clients that predate the cell leave it alone, because they write only the cells they change.
 
-The sync URL carries the store format, `/api/task-sync?schema=2` (`TASK_SYNC_SCHEMA`). The server answers any other format with 426, so an app that writes an older store format works offline on its own rows and syncs again once it updates.
+The sync URL carries the store format, `/api/task-sync?schema=3` (`TASK_SYNC_SCHEMA`). The server answers any other format with 426, so an app that writes an older store format works offline on its own rows and syncs again once it updates.
 
 Android also owns a durable native notification store, used by alarm receivers without React. Each source, such as `medicines`, installs its own schedule there. A notification Taken first settles the dose natively and writes a receipt. Import maps the receipts to Doses, applies them with replay markers in `medicineReceipts`, waits for SQLite persistence, acknowledges the receipts, and then installs a schedule whose settled dates come from the shared store. Each install keeps native settlement only for receipts not yet acknowledged, so a winning Undo controls the result and a Taken that arrives during an import stays silent until its own import. In-app Taken uses this same path. Before ordinary sign-out, the store quiesces and receipts import before the existing sync checkpoint and workspace deletion. Explicit discard or account erasure removes native state along with the local workspace. Guest binding retains the database identity and its native receipt ownership. The native store lives outside Android backup, and a workspace that turns reminders on takes over a store another workspace left behind, unless that store still holds settle receipts the other workspace has not imported.
 

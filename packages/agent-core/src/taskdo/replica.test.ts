@@ -118,21 +118,38 @@ describe("TaskDO replica adapter", () => {
     await replica.close();
   });
 
-  it("retains Project, Waiting, After, settlement, restore, and deletion behavior", async () => {
-    const { replica, store } = setup();
+  it("adds and removes blockers through the Task collection", async () => {
+    const { replica } = setup();
+    await replica.tasks.add("First").when("settled");
+    const [first] = replica.snapshot().tasks;
+    await replica.tasks.add("Second", null, null, null, [{ kind: "task", taskId: first.id }]).when("settled");
+    const second = replica.snapshot().tasks.find((task) => task.text === "Second")!;
+    expect(second.blockers).toEqual([{ kind: "task", taskId: first.id }]);
+    await replica.tasks.removeBlocker(second.id, { kind: "task", taskId: first.id }).when("settled");
+    expect(replica.snapshot().tasks.find((task) => task.id === second.id)?.blockers).toEqual([]);
+    await replica.tasks.addBlocker(second.id, { kind: "task", taskId: first.id }).when("settled");
+    const loop = replica.tasks.addBlocker(first.id, { kind: "task", taskId: second.id });
+    await expect(loop.when("settled")).rejects.toThrow("That would make a loop");
+    await replica.close();
+  });
+
+  it("waits, resolves, reopens, and undoes through the model", async () => {
+    const { replica } = setup();
     await replica.projects.add("Source").when("settled");
-    await replica.projects.add("Target").when("settled");
-    const [source, target] = replica.snapshot().projects;
+    const [source] = replica.snapshot().projects;
     await replica.tasks.add("Task", null, source.id).when("settled");
-    await replica.waits.addWaiting(source.id, "Reply").when("settled");
-    await replica.waits.addAfter(source.id, target.id).when("settled");
-    await replica.projects.setState(target.id, "done").when("settled");
-    expect(replica.snapshot().conditions.map((condition) => condition.kind)).toEqual(["free-text"]);
-    await replica.projects.reopen({ ...target, state: "in-play" }).when("settled");
-    expect(replica.snapshot().conditions).toHaveLength(2);
+    const [task] = replica.snapshot().tasks;
+    const waited = await replica.waits.waitFor({ text: "Reply" }, [task.id]);
+    const [condition] = replica.snapshot().conditions;
+    expect(replica.snapshot().tasks[0].blockers).toEqual([{ kind: "waiting", conditionId: condition.id }]);
+    await replica.waits.resolve(condition.id);
+    expect(replica.snapshot().conditions).toEqual([]);
+    await replica.waits.reopen(condition.id);
+    expect(replica.snapshot().conditions).toHaveLength(1);
+    await replica.waits.undoWaitFor(waited);
+    expect(replica.snapshot()).toMatchObject({ conditions: [], tasks: [{ blockers: [] }] });
     await replica.projects.remove(source.id).when("settled");
-    expect(replica.snapshot()).toMatchObject({ tasks: [], conditions: [] });
-    expect(store.getCell("projects", source.id, "deletedAt")).toBe(NOW);
+    expect(replica.snapshot().tasks).toEqual([]);
     await replica.close();
   });
 

@@ -130,20 +130,51 @@ describe("todo operation catalog", () => {
     expect(value<{ tasks: unknown[] }>(await run("tasks_list")).tasks).toHaveLength(1);
   });
 
-  it("reports calculated Project attention and cascades Project deletion", async () => {
+  it("derives Project attention from blocked Tasks and keeps conditions when a Project is deleted", async () => {
     const { run, value } = workspace();
     value(await run("projects_create", { id: "p", title: "Move flat" }));
     value(await run("projects_create", { id: "q", title: "Paint walls" }));
-    value(await run("tasks_create", { text: "Book van", parent: { kind: "project", projectId: "p" } }));
-    value(await run("waiting_create", { projectId: "p", text: "Landlord reply" }));
-    value(await run("after_create", { projectId: "q", afterProjectId: "p" }));
+    value(await run("projects_create", { id: "r", title: "Plan trip" }));
+    value(await run("tasks_create", { id: "van", text: "Book van", parent: { kind: "project", projectId: "p" } }));
+    value(await run("tasks_create", { id: "paint", text: "Buy paint", parent: { kind: "project", projectId: "q" } }));
+    value(await run("waiting_create", { id: "w", text: "Landlord reply" }));
+    value(await run("tasks_add_blocker", { id: "van", blocker: { kind: "waiting", conditionId: "w" } }));
 
     const { projects } = value<{ projects: Array<{ id: string; attention: string }> }>(await run("projects_list"));
-    expect(projects.map((project) => [project.id, project.attention])).toEqual([["p", "waiting"], ["q", "after"]]);
+    expect(projects.map((project) => [project.id, project.attention])).toEqual([["p", "waiting"], ["q", "active"], ["r", "no-next-step"]]);
+    expect(value(await run("conditions_list"))).toEqual({
+      conditions: [{ id: "w", text: "Landlord reply", createdAt: "2026-03-10T09:00:00.000Z", taskIds: ["van"] }],
+    });
 
-    expect(await run("after_create", { projectId: "p", afterProjectId: "q" })).toEqual({ ok: false, error: "cycle" });
-    expect(value(await run("projects_delete", { id: "p" }))).toEqual({ tasks: 1, conditions: 1, afters: 1 });
-    expect(value<{ conditions: unknown[] }>(await run("conditions_list")).conditions).toEqual([]);
+    expect(value(await run("projects_delete", { id: "p" }))).toEqual({ tasks: 1 });
+    expect(value(await run("conditions_list"))).toMatchObject({ conditions: [{ id: "w", taskIds: [] }] });
+  });
+
+  it("adds and removes Task blockers and reports blocked Tasks", async () => {
+    const { run, value } = workspace();
+    value(await run("projects_create", { id: "p", title: "Divorce" }));
+    value(await run("tasks_create", { id: "a", text: "Find doc", parent: { kind: "project", projectId: "p" } }));
+    value(await run("tasks_create", {
+      id: "b", text: "Send doc", parent: { kind: "project", projectId: "p" }, blockers: [{ kind: "task", taskId: "a" }],
+    }));
+    const blocked = () => run("tasks_list").then((outcome) =>
+      value<{ tasks: Array<{ id: string; blocked: boolean }> }>(outcome).tasks.map((task) => [task.id, task.blocked]));
+    expect(await blocked()).toEqual([["a", false], ["b", true]]);
+    expect(value<{ tasks: Array<{ id: string }> }>(await run("tasks_list", { view: "home" })).tasks.map((t) => t.id)).toEqual(["a"]);
+
+    expect(await run("tasks_add_blocker", { id: "a", blocker: { kind: "task", taskId: "b" } })).toEqual({ ok: false, error: "cycle" });
+    expect(await run("tasks_add_blocker", { id: "a", blocker: { kind: "project", projectId: "p" } })).toEqual({ ok: false, error: "own-project" });
+    expect(await run("tasks_add_blocker", { id: "a", blocker: { kind: "task", taskId: "a" } })).toEqual({ ok: false, error: "self" });
+    expect(await run("tasks_add_blocker", { id: "a", blocker: { kind: "waiting", conditionId: "x" } })).toEqual({ ok: false, error: "missing-blocker" });
+    expect(await run("tasks_add_blocker", { id: "b", blocker: { kind: "task", taskId: "a" } })).toMatchObject({ ok: true, changed: false });
+    expect(await run("tasks_remove_blocker", { id: "missing", blocker: { kind: "task", taskId: "a" } })).toEqual({ ok: false, error: "missing-task" });
+
+    value(await run("tasks_complete", { id: "a" }));
+    expect(await blocked()).toEqual([["b", false]]);
+    value(await run("tasks_reopen", { id: "a" }));
+    value(await run("tasks_remove_blocker", { id: "b", blocker: { kind: "task", taskId: "a" } }));
+    expect(await blocked()).toEqual([["a", false], ["b", false]]);
+    expect(todoOperations.some((operation) => operation.name === "after_create")).toBe(false);
   });
 
   it("lists done Projects only when asked", async () => {

@@ -16,28 +16,30 @@ web app as a companion surface.
 ## Product Purpose
 
 Zero is the daily entry point for deciding what deserves attention now. Tasks
-capture individual actions; Projects hold outcomes and calculate their visible
-status from lifecycle state, dated work, and unresolved conditions. Success means
+capture individual actions and say what they wait for; Projects hold outcomes and
+calculate their visible status from lifecycle state and whether their open Tasks
+are blocked. Success means
 the user can trust Home to show current work and Projects to preserve everything
 that does not need attention yet.
 
 ## Positioning
 
 The app distinguishes manual lifecycle decisions from calculated attention:
-Backlog and Done are explicit Project state, while Active, Waiting, and After
-follow from Waiting conditions and After relationships. Each entity is a block with
+Backlog and Done are explicit Project state, while Active, Waiting, and No next
+step follow from Task blockers. Each entity is a block with
 deliberate interactions; see `docs/entities/README.md`.
 
 ## Operating Context
 
 - Home is the flat list of available Tasks.
-- Browse is the rightmost tab; its Upcoming destination holds future-dated Tasks.
+- Browse is the rightmost tab; its Upcoming destination holds future-dated Tasks,
+  and its Waiting destination lists every open Waiting condition with the Tasks
+  it holds.
 - Projects remains a direct tab grouped by calculated Project status.
-- A Project screen is the durable place to collect Tasks and manage what
-  blocks the Project.
 - A Project screen is a Project workspace: identity, dominant status,
-  description, all manual Waiting conditions, After relationships, and Tasks are
-  sibling regions in that order. Waiting and After are not Task-list footers.
+  description, "Waiting on" (the open conditions that hold its Tasks), and Tasks
+  are sibling regions in that order. Blocked Tasks stay in manual order, dimmed
+  with their reason.
 - The app is local-first and writes optimistically through durable offline
   collections.
 - Completion persists immediately and offers Undo through transient feedback.
@@ -47,13 +49,13 @@ deliberate interactions; see `docs/entities/README.md`.
 
 - Which Tasks reach Home and how a Project calculates its status are defined in
   `docs/entities/`.
-- Dates belong to Tasks. Project-to-Task dependencies, Project-level dates,
-  exact times, and calendar triggers are out of scope.
-- The After section is hidden when empty and collapsed by default when present.
+- Dates belong to Tasks. A Task can wait for a Task, a Project, or a Waiting
+  condition, across Projects. Project-level dates and holds, exact times, and
+  calendar triggers are out of scope.
 - Projects show only their dominant current status in the Projects list;
-  Waiting conditions and After relationships stay visible inside the Project.
-- There are no product notifications for After resolution yet. Resolution only
-  returns the Project to its correctly calculated section.
+  what their Tasks wait for stays visible inside the Project.
+- There are no product notifications when Tasks are released. Release shows in
+  the toast that caused it and in the row flashing once.
 
 ## Brand Commitments
 
@@ -61,7 +63,7 @@ The product is Zero. Its incumbent mobile identity is quiet, compact, and
 native-feeling, with a blue accent, white/graphite surfaces, restrained status
 copy, and direct controls. Preserve the established visual system and Android
 interaction expectations rather than introducing a separate visual language for
-Waiting and After.
+blocked Tasks and Waiting conditions.
 
 ## Evidence on Hand
 
@@ -78,8 +80,8 @@ Waiting and After.
 ## Product Principles
 
 1. Manual lifecycle decisions outrank calculated attention state.
-2. Home shows current work: dated work arrives on its day, and undated work
-   stays in its Project while the Project is Waiting or After.
+2. Home shows current work: dated work arrives on its day, and a blocked Task
+   stays in its Project until what it waits for is done.
 3. The system must distinguish conditions the user reviews from triggers the
    system can observe.
 4. Completion writes immediately; transient UI never owns or delays the action.

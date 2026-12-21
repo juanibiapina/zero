@@ -16,8 +16,6 @@ describe("add-mode registry", () => {
   it("has copy and an accessibility label for every mode", () => {
     const cases: Record<AddMode, string> = {
       task: "Add a task",
-      waiting: "Add a waiting condition",
-      after: "Add an After project",
       project: "Add a project",
       step: "Add a night routine step",
       shopping: "Add a shopping list item",

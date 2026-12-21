@@ -207,7 +207,7 @@ function buildProgram(io: Io): Command {
     });
 
   json(projects.command("delete"))
-    .description("Delete a Project with its Tasks, Waiting conditions, and Afters")
+    .description("Delete a Project with its Tasks")
     .argument("<id>", "Project id")
     .option("--yes", "Do not ask for confirmation")
     .action(async (id: string, options: JsonFlag & { yes?: boolean }) => {
@@ -215,10 +215,10 @@ function buildProgram(io: Io): Command {
         if (!io.confirm) throw new CliError("pass --yes to delete without a prompt");
         if (!await io.confirm(`Delete Project ${id} with all its Tasks? [y/N] `)) throw new CliError("not deleted");
       }
-      const body = await api().request<{ removed: { tasks: number; conditions: number; afters: number } }>(
+      const body = await api().request<{ removed: { tasks: number } }>(
         "DELETE", projectPath(id));
       print(options, body, ({ removed }) =>
-        `Deleted ${id}: ${removed.tasks} Tasks, ${removed.conditions} Waiting conditions, ${removed.afters} Afters\n`);
+        `Deleted ${id}: ${removed.tasks} Tasks\n`);
     });
 
   return program;

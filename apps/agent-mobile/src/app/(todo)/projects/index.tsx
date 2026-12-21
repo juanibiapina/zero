@@ -1,3 +1,4 @@
+import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import { useRouter } from 'expo-router';
 import {
@@ -46,23 +47,26 @@ export default function ProjectsScreen() {
 }
 
 function Projects({ replica }: { replica: TaskdoReplica }) {
-  const { projects: api, waits: waitsApi } = replica;
+  const { projects: api, tasks: tasksApi, waits: waitsApi } = replica;
   const router = useRouter();
   const { data: projects, isLoading } = useLiveQuery((q) =>
     q.from({ p: api.collection }).orderBy(({ p }) => p.createdAt, 'asc'));
   const { data: conditions } = useLiveQuery((q) => q.from({ w: waitsApi.collection }));
+  const { data: openTasks } = useLiveQuery((q) =>
+    q.from({ t: tasksApi.collection }).where(({ t }) => isNull(t.completedAt)));
   const list = useMemo(() => projects ?? [], [projects]);
-  const conds = useMemo(() => conditions ?? [], [conditions]);
+  const data = useMemo(
+    () => ({ projects: list, tasks: openTasks ?? [], conditions: conditions ?? [] }),
+    [list, openTasks, conditions],
+  );
   const [writeError, setWriteError] = useState<string | null>(null);
   const { folds: collapseOverride, toggle: onToggle } = useProjectSectionFolds();
   const accent = useColor('--color-accent');
   const { refreshing, onRefresh } = usePullRefresh(replica.refresh);
-  const grouped = useMemo(() => projectStatusSections({
-    projects: list, conditions: conds, collapseOverride,
-  }), [list, conds, collapseOverride]);
+  const grouped = useMemo(() => projectStatusSections({ ...data, collapseOverride }), [data, collapseOverride]);
   const view = listView({ count: grouped.length, isLoading });
   const showLoadingText = useDelayed(view === 'loading', LOADING_TEXT_DELAY_MS);
-  const labelOf = useCallback((p: Project) => projectStatusContext(p, conds, list)?.rowLabel ?? null, [conds, list]);
+  const contextOf = useCallback((p: Project) => projectStatusContext(p, data), [data]);
   const sections = useMemo(() => grouped.map((s) => ({
     status: s.status, count: s.count, data: s.collapsed ? [] : s.projects, collapsed: s.collapsed,
   })), [grouped]);
@@ -90,8 +94,7 @@ function Projects({ replica }: { replica: TaskdoReplica }) {
           renderItem={({ item, section }) => (
             <ProjectListRow
               project={item}
-              status={section.status}
-              context={labelOf(item)}
+              context={contextOf(item)}
               onPress={() => onOpen(item)}
             />
           )}

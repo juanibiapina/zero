@@ -24,7 +24,7 @@ describe("TaskDO synchronization routes", () => {
     const recoveries = {
       tasks: [{ taskId: "task", projectId: null, reason: "invalid-task" }],
       projects: [{ projectId: "project", reason: "invalid-project" }],
-      conditions: [{ conditionId: "condition", projectId: null, refId: null, reason: "invalid-row" }],
+      conditions: [{ conditionId: "condition", reason: "invalid-row" }],
     };
     const response = await buildApp({
       isErased: () => false,
@@ -48,7 +48,7 @@ describe("TaskDO synchronization routes", () => {
     expect(await response.text()).toBe("Upgrade required");
   });
 
-  it.each(["/api/task-sync", "/api/task-sync?schema=1"])("refuses an app that syncs an older store format at %s", async (path) => {
+  it.each(["/api/task-sync", "/api/task-sync?schema=1", "/api/task-sync?schema=2"])("refuses an app that syncs an older store format at %s", async (path) => {
     const fetch = vi.fn();
     const response = await buildApp({ isErased: () => false, fetch })(path, { headers: { Upgrade: "websocket" } });
     expect(response.status).toBe(426);

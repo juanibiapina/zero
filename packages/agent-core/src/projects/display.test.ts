@@ -24,6 +24,7 @@ const task = (over: Partial<Task> & { id: string }): Task => ({
   parent: null,
   recordingId: null,
   sortKey: null,
+  blockers: [],
   ...over,
 });
 

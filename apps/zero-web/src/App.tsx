@@ -14,6 +14,7 @@ import { UpcomingPage } from "./pages/UpcomingPage";
 import { MedicinesPage } from "./pages/MedicinesPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
+import { WaitingPage } from "./pages/WaitingPage";
 import { ShoppingPage } from "./pages/ShoppingPage";
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
@@ -56,6 +57,7 @@ function AppRoutes() {
       <Route path="medicines/:id" element={<MedicinesPage />} />
       <Route path="projects" element={<ProjectsPage />} />
       <Route path="projects/:id" element={<ProjectDetailPage />} />
+      <Route path="waiting" element={<WaitingPage />} />
       <Route path="shopping" element={<ShoppingPage />} />
       <Route path="sign-in/*" element={<CenteredPage><SignIn forceRedirectUrl="/home" /></CenteredPage>} />
       <Route element={<AccountArea />}>

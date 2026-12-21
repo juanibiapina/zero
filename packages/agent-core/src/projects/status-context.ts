@@ -1,40 +1,45 @@
-import type { ProjectAttention } from "../taskdo/types";
-import { projectAfterContext } from "./afters";
-import { projectDisplayStatus, unresolvedConditions } from "./derive";
-import type { Project } from "./types";
-import { waitingLabel } from "./waiting-label";
+import { blockerIndex, blockerLabel, projectAttention, projectTasks, type BlockerSource } from "../tasks/blockers";
+import type { TaskBlocker } from "../taskdo/types";
+import type { Project, ProjectDisplayStatus } from "./types";
 
 export type ProjectStatusContext = {
+  status: ProjectDisplayStatus;
+  // The Project's status pill: "Active · 2 to do", "Waiting · Gas bill arrives".
   label: string;
+  // The caption under the Project in a list: "2 to do · 1 blocked", "Add the next step".
   rowLabel: string;
-  sortKey: string;
+  // Which icon fits the first reason of a Waiting Project.
+  reasonKind: "waiting" | "after" | null;
 };
 
-export function projectStatusContext(
-  project: Project,
-  conditions: readonly ProjectAttention[],
-  projects: readonly Project[],
-  now: Date = new Date(),
-): ProjectStatusContext | null {
-  const status = projectDisplayStatus(project, conditions, projects);
-  if (status === "after") {
-    const context = projectAfterContext(project.id, conditions, projects);
-    return context
-      ? {
-          label: context.detailLabel,
-          rowLabel: context.rowLabel,
-          sortKey: context.sortKey,
-        }
-      : null;
+const countTasks = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
+
+export function projectStatusContext(project: Project, source: BlockerSource): ProjectStatusContext {
+  const index = blockerIndex(source);
+  const attention = projectAttention(project, index);
+  const reason = (blocker: TaskBlocker) => blockerLabel(blocker, index, project.id).replace(/^Waiting: /, "");
+  switch (attention.status) {
+    case "active":
+      return {
+        status: "active",
+        label: `Active · ${attention.doable} to do`,
+        rowLabel: `${attention.doable} to do${attention.blocked ? ` · ${attention.blocked} blocked` : ""}`,
+        reasonKind: null,
+      };
+    case "waiting": {
+      const reasons = attention.reasons.map(reason).join(" · ");
+      return {
+        status: "waiting",
+        label: reasons ? `Waiting · ${reasons}` : "Waiting",
+        rowLabel: reasons || "Every task is blocked",
+        reasonKind: attention.reasons[0]?.kind === "waiting" ? "waiting" : "after",
+      };
+    }
+    case "no-next-step":
+      return { status: "no-next-step", label: "No next step", rowLabel: "Add the next step", reasonKind: null };
+    case "backlog":
+      return { status: "backlog", label: "Backlog", rowLabel: countTasks(projectTasks(project.id, index).length), reasonKind: null };
+    case "done":
+      return { status: "done", label: "Done", rowLabel: countTasks(projectTasks(project.id, index).length), reasonKind: null };
   }
-  if (status === "waiting") {
-    const since = unresolvedConditions(project, conditions)
-      .map((condition) => condition.createdAt)
-      .sort()[0];
-    if (since == null) return null;
-    const elapsed = waitingLabel(since, now);
-    const label = elapsed === "just now" ? elapsed : `for ${elapsed}`;
-    return { label, rowLabel: label, sortKey: since };
-  }
-  return null;
 }

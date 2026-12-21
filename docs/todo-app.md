@@ -25,7 +25,8 @@ and how it behaves next to every other block. See
 ### Current work must remain trustworthy
 
 Home contains work that deserves attention now. A future date, a Project in the
-Backlog, or a Project that is Waiting or After keeps undated work off it. Your lifecycle choices stay
+Backlog, or a blocker (another Task, a Project, or a Waiting condition) keeps a
+Task off it, and the Task comes back by itself when what it waits for is done. Your lifecycle choices stay
 separate from the attention the app calculates, and completing something saves
 at once.
 
@@ -39,7 +40,10 @@ the connection returns.
 
 - Home: the Tasks available today, and the place to add new work.
 - Upcoming: Tasks with a future date.
-- Projects: Projects grouped by attention, each with its own workspace.
+- Projects: Projects grouped by attention (Active, Waiting, No next step,
+  Backlog), each with its own workspace.
+- Waiting: every open Waiting condition with the Tasks it holds. Under Browse
+  on mobile, and in the side navigation on web.
 - Shopping list: things to buy, kept off Home. Under Browse on mobile.
 - Prompts: questions agents ask, answered on mobile. Under Browse, and a
   button on Home that counts unanswered ones.

@@ -29,7 +29,6 @@ describe("TaskDomain adapter", () => {
     await domain.completeTask("task");
     await domain.reopenTask("task");
     await domain.reopenTask("task");
-    await domain.deleteWaitingCondition("missing");
     await domain.deleteProject("missing");
 
     expect(saves()).toBe(5);
@@ -50,7 +49,6 @@ describe("TaskDomain adapter", () => {
     expect(await domain.patchTask("missing", { text: "x" })).toBeNull();
     await domain.addTask("task", "Task", null);
     expect(await domain.patchTask("task", { parent: { kind: "project", projectId: "missing" } })).toBe("missing-project");
-    expect(await domain.addProjectAfter("after", "missing", "also-missing")).toEqual({ conflict: "missing-source" });
   });
 
   it("maps canonical issues to the exact REST recovery shapes", async () => {
@@ -60,7 +58,7 @@ describe("TaskDomain adapter", () => {
     store.setRow("projects", "bad-project", { title: "Bad" });
     store.setRow("tasks", "late", { text: "Late", createdAt: NOW, parent: JSON.stringify({ kind: "project", projectId: "deleted" }) });
     store.setRow("tasks", "bad-task", { parent: JSON.stringify({ kind: "project", projectId: "missing" }), recurrence: "bad" });
-    store.setRow("conditions", "bad-condition", { projectId: "missing", kind: "free-text", text: "Wait", createdAt: NOW });
+    store.setRow("conditions", "bad-condition", { kind: "free-text", text: " ", createdAt: NOW });
 
     expect(domain.listProjectRecoveries()).toEqual([{ projectId: "bad-project", reason: "invalid-project" }]);
     expect(domain.listRecoveries()).toEqual([
@@ -70,7 +68,7 @@ describe("TaskDomain adapter", () => {
       { taskId: "bad-task", projectId: "missing", reason: "missing-project" },
     ]);
     expect(domain.listConditionRecoveries()).toEqual([
-      { conditionId: "bad-condition", projectId: "missing", refId: null, reason: "missing-source" },
+      { conditionId: "bad-condition", reason: "invalid-row" },
     ]);
   });
 

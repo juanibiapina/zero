@@ -39,7 +39,7 @@ export { listView, LOADING_TEXT_DELAY_MS, type ListView } from "./collection/vie
 export { messageOf } from "./errors";
 
 // The Task data layer (the single list) shared by web + mobile.
-export type { Task, TaskParent } from "./taskdo/types";
+export type { Task, TaskBlocker, TaskParent, WaitingCondition } from "./taskdo/types";
 export { projectParent, taskCompletion, taskMedicineId, taskProjectId, type TaskCompletion } from "./tasks/parent";
 export { localToday } from "./tasks/today";
 export { TaskDraft, type TaskDraftView, type TaskDraftCommit } from "./tasks/draft";
@@ -53,6 +53,32 @@ export {
   type ProjectSuggestionState,
 } from "./tasks/project-suggestion";
 export { homeTasks, showsOnHome } from "./tasks/home";
+export {
+  blockerIndex,
+  blockerLabel,
+  conditionHolds,
+  isBlocked,
+  openBlockers,
+  projectTasks,
+  shorten,
+  taskBlockedCaption,
+  type BlockerData,
+} from "./tasks/blockers";
+export {
+  blockerSheet,
+  waitAfterChoices,
+  type BlockerOption,
+  type BlockerSheet,
+} from "./tasks/blocker-options";
+export {
+  addBlockerWithFeedback,
+  releaseFor,
+  removeBlockerWithUndo,
+  resolveWithUndo,
+  waitForNewWithFeedback,
+  waitForWithUndo,
+} from "./tasks/blocker-actions";
+export { markReleased, releaseFlashStart, subscribeReleased, RELEASE_FLASH_MS } from "./tasks/release-flash";
 export {
   dayLabel,
   monthMatrix,
@@ -89,33 +115,11 @@ export {
   projectStatusSections,
   type ProjectSection,
 } from "./projects/sections";
-export { projectDisplayStatus } from "./projects/derive";
-export {
-  isManualWaitingCondition,
-  isProjectAfter,
-  projectAfters,
-  projectAfterContext,
-  projectAfterRemovalImpact,
-  projectAfterRemovalWarning,
-  projectsAfterTarget,
-  unresolvedProjectAfters,
-  wouldCreateAfterCycle,
-  type ProjectAfterContext,
-  type ProjectAfterRelationship,
-  type ProjectAfterRemovalImpact,
-} from "./projects/afters";
 export {
   projectStatusContext,
   type ProjectStatusContext,
 } from "./projects/status-context";
 
-// Manual Waiting and Project After share persistence, not product semantics.
-export type {
-  ManualWaitingCondition,
-  ProjectAfter,
-  ProjectAttention,
-  WaitingCondition,
-} from "./taskdo/types";
 export {
   DEFAULT_ICON,
   MEDICINE_TASK_ICON,
@@ -182,10 +186,7 @@ export {
   type TodoModelResult,
   type TodoProjection,
 } from "./taskdo/model";
-export type {
-  ProjectAfterConflict,
-  TodoIssue,
-} from "./taskdo/types";
+export type { TodoIssue } from "./taskdo/types";
 
 // The add-mode registry: what the quick-add box can create, shared web + mobile.
 export {

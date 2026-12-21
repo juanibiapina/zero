@@ -13,7 +13,7 @@ worker structure by [`framework.md`](framework.md), and the MCP server by
 ```
 ┌─ CF Worker (zero-api) ───────────────────────────────────────────┐
 │  /api/task-sync (WebSocket)  ◀── mobile + web replicas            │
-│  /api/tasks, /api/projects, /api/waits  ◀── REST clients          │
+│  /api/tasks, /api/projects  ◀── REST clients                      │
 │  /mcp  ◀── local agents (Clerk OAuth)                             │
 │  /api/user-settings, /api/user-data  ◀── mobile + web             │
 │  /api/webhooks/clerk  ◀── Clerk (Svix-signed)                     │
@@ -27,7 +27,7 @@ worker structure by [`framework.md`](framework.md), and the MCP server by
 
 | DO | Purpose | Storage |
 |---|---|---|
-| **TaskDO** | The only server authority for the account's Tasks, Projects, Waiting conditions, Afters, Medicines and night routine. See [`storage.md`](storage.md). | TinyBase mergeable store persisted to SQLite |
+| **TaskDO** | The only server authority for the account's Tasks, Projects, Waiting conditions, Medicines and night routine. See [`storage.md`](storage.md). | TinyBase mergeable store persisted to SQLite |
 | **UserDO** | The account's settings: the IANA `timezone` reported by a client, and `createdAt`. It computes the user's local day ("today") for MCP and `/api/v1`. | SQLite via [do-orm](https://github.com/juanibiapina/do-orm), table `user_settings` |
 
 UserDO's SQLite once held the Telegram agent's data. Migration `0058` dropped
@@ -43,7 +43,7 @@ DELETE /api/user-data         — Erase everything stored for the caller (Clerk)
 POST   /api/webhooks/clerk    — Signup notice to Discord (Svix signature)
 ```
 
-The todo routes (`/api/tasks`, `/api/projects`, `/api/waits`,
+The todo routes (`/api/tasks`, `/api/projects`,
 `/api/task-sync`, `/api/task-recoveries`) live in `apps/zero-api/src/routes/`;
 their OpenAPI definitions sit next to each handler.
 

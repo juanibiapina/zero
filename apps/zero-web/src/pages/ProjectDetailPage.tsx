@@ -22,7 +22,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import {
   Popover,
@@ -30,36 +29,37 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ErrorText } from "@/components/ConnectionStatus";
-import { ProjectOptionList } from "@/components/ProjectOptionList";
+import { WAITING_GLYPH } from "@/components/blocker-sheet";
 import { useTaskEditor } from "@/components/task-editor";
 import { reportTodoError } from "@/lib/todo-feedback";
 import { useTodoAdd, type TodoAddKind } from "@/components/todo-composer";
+import { useReleaseFlash } from "@/lib/release-flash";
 import { useLocalDay } from "@/lib/local-day";
 import { EmojiGrid } from "@/components/icon-picker";
 import { ProjectDescription } from "@/components/project-description";
 import {
+  blockerIndex,
   isBasisStale,
   compareByOrder,
-  isProjectAfter,
+  conditionHolds,
+  isBlocked,
+  markReleased,
   messageOf,
   orderKeyBetween,
-  projectAfters,
-  projectAfterRemovalImpact,
-  projectAfterRemovalWarning,
-  projectDisplayStatus,
   projectStatusContext,
+  releaseFor,
+  resolveWithUndo,
   scheduleLabel,
-  PROJECT_DISPLAY_STATUS_LABELS,
+  shorten,
+  taskBlockedCaption,
   undoableAction,
-  type ProjectDisplayStatus,
+  type BlockerData,
   type ProjectEditFields,
   type Project,
   type ProjectState,
   type Task,
   type TaskdoReplica,
   type TodoTasks,
-  type TodoWaits,
-  type WaitingCondition,
 } from "@zero/agent-core";
 import {
   requestIconSuggestions,
@@ -69,9 +69,9 @@ import { useTodoData } from "@/lib/todo-data";
 import { cn } from "@/lib/utils";
 
 // A project opens its OWN screen (route /projects/:id), not a bottom sheet: it
-// is a place you work, not a transient sheet. Identity, description, dominant
-// status, manual Waiting, After relationships, and Tasks are sibling regions in
-// that order. See docs/entities/project.md.
+// is a place you work, not a transient sheet. Identity, status, description,
+// the Waiting conditions that hold its Tasks, and Tasks are sibling regions in
+// that order. Blocked Tasks stay in manual order, dimmed. See docs/entities/project.md.
 export function ProjectDetailPage() {
   const { replica } = useTodoData();
   return (
@@ -108,7 +108,9 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
   const list = useMemo(() => projects ?? [], [projects]);
   const tasks = useMemo(() => openTasks ?? [], [openTasks]);
   const conds = useMemo(() => conditions ?? [], [conditions]);
+  const data = useMemo<BlockerData>(() => ({ tasks, projects: list, conditions: conds }), [tasks, list, conds]);
   const project = list.find((p) => p.id === id) ?? null;
+  const today = useLocalDay();
 
   const commitEdit = useCallback(
     (pid: string, fields: ProjectEditFields) => {
@@ -131,11 +133,13 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
 
   const completeProject = useCallback(
     (item: Project) => {
+      const release = releaseFor(replica, { kind: "project-done", id: item.id }, today);
       undoableAction({
         message: "Project completed",
-        description: `${item.icon} ${item.title}`,
+        description: release.line ?? `${item.icon} ${item.title}`,
         act: () => {
           const tx = api.setState(item.id, "done");
+          markReleased(release.ids);
           return tx;
         },
         undo: () => {
@@ -145,13 +149,13 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
         onError: setError,
       });
     },
-    [api],
+    [api, replica, today],
   );
 
   // Delete happens immediately (it is already behind the overflow menu — a
   // deliberate act), then we return to the list. The write lives on the shared
   // replica, so it persists even as this screen unmounts. The canonical model
-  // applies the task and waiting-condition cascade in the same local write.
+  // deletes the project's tasks in the same local write.
   const commitDelete = useCallback(
     (pid: string) => {
       setError(null);
@@ -174,8 +178,7 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
     return <Navigate to="/projects" replace />;
   }
 
-  const displayStatus = projectDisplayStatus(project, conds, list);
-  const statusContext = projectStatusContext(project, conds, list);
+  const status = projectStatusContext(project, data);
 
   return (
     <div className="space-y-6">
@@ -193,11 +196,7 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
       <ProjectHeader
         key={`header-${project.id}`}
         project={project}
-        displayStatus={displayStatus}
-        statusContext={statusContext?.label ?? null}
-        deletionWarning={projectAfterRemovalWarning(
-          projectAfterRemovalImpact(project.id, conds, list),
-        )}
+        statusLabel={status.label}
         onEdit={commitEdit}
         description={
           <ProjectDescription
@@ -219,16 +218,16 @@ function ProjectDetailReady({ replica }: { replica: TaskdoReplica }) {
 
       <ProjectAddMenu project={project} onOpen={add.open} />
 
-      <ProjectRelations
+      <ProjectWaitingOn
         project={project}
-        waitsApi={waitsApi}
-        projects={list}
-        onError={setError}
+        data={data}
+        onResolve={(conditionId) => void resolveWithUndo({ replica, today, onError: setError, conditionId })}
       />
 
       <div className="pt-4">
         <ProjectTasks
           api={tasksApi}
+          data={data}
           projectId={project.id}
           onComplete={detail.complete}
           onOpen={detail.open}
@@ -327,18 +326,14 @@ function SuggestedIconRow({
 // pill, and an overflow menu holding the occasional status moves + delete.
 function ProjectHeader({
   project,
-  displayStatus,
-  statusContext,
-  deletionWarning,
+  statusLabel,
   onEdit,
   description,
   onState,
   onDelete,
 }: {
   project: Project;
-  displayStatus: ProjectDisplayStatus;
-  statusContext: string | null;
-  deletionWarning: string | null;
+  statusLabel: string;
   onEdit: (id: string, fields: ProjectEditFields) => void;
   description: React.ReactNode;
   onState: (state: ProjectState) => void;
@@ -418,15 +413,15 @@ function ProjectHeader({
           </OverflowMenu>
         </div>
       </div>
-      <div><Button variant="outline" aria-label={`Project status: ${PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}${statusContext ? ` · ${statusContext}` : ""}`} onClick={() => { commitTitle(); setStatusOpen(true); }}>
-        {PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}{statusContext ? ` · ${statusContext}` : ""}
+      <div><Button variant="outline" className="max-w-full" aria-label={`Project status: ${statusLabel}`} onClick={() => { commitTitle(); setStatusOpen(true); }}>
+        <span className="truncate">{statusLabel}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m9 5 7 7-7 7" /></svg>
       </Button></div>
       {description}
     </div>
     <Sheet open={statusOpen} onClose={() => setStatusOpen(false)} title="Project status">
       <div className="flex flex-col gap-4">
-        <p className="font-medium">{PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}{statusContext ? ` · ${statusContext}` : ""}</p>
+        <p className="font-medium">{statusLabel}</p>
         <Button variant="outline" onClick={() => { setStatusOpen(false); onState(project.state === "backlog" ? "in-play" : "backlog"); }}>{project.state === "backlog" ? "Move out of backlog" : "Move to backlog"}</Button>
         <Button onClick={() => { setStatusOpen(false); onState("done"); }}>Mark done</Button>
       </div>
@@ -438,9 +433,8 @@ function ProjectHeader({
     >
       <div className="flex flex-col gap-6">
         <p className="text-sm text-muted-foreground">
-          This permanently deletes the Project, all its Tasks, its Waiting
-          conditions, and its After relationships. This cannot be undone.
-          {deletionWarning ? ` ${deletionWarning}` : ""}
+          This permanently deletes the Project and all its Tasks, including
+          completed Tasks. This cannot be undone.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setDeleting(false)}>
@@ -535,6 +529,7 @@ function MenuItem({
 
 function ProjectTasks({
   api,
+  data,
   projectId,
   onComplete,
   onOpen,
@@ -542,6 +537,7 @@ function ProjectTasks({
   onError,
 }: {
   api: TodoTasks;
+  data: BlockerData;
   projectId: string;
   onComplete: (task: Task) => void;
   onOpen: (task: Task) => void;
@@ -573,7 +569,12 @@ function ProjectTasks({
     tx.when("settled").catch((error) => onError(messageOf(error)));
   };
 
-  if (list.length === 0) return null;
+  if (list.length === 0) {
+    return <section aria-label="Tasks" className="flex flex-col items-start gap-3 py-6">
+      <p className="text-sm text-muted-foreground">No next step yet.</p>
+      <Button variant="secondary" onClick={onAdd}>Add a task</Button>
+    </section>;
+  }
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="project-tasks-heading">
@@ -600,6 +601,7 @@ function ProjectTasks({
               <ProjectTaskRow
                 key={task.id}
                 task={task}
+                blockedCaption={isBlocked(task, data) ? taskBlockedCaption(task, data) : null}
                 onComplete={() => onComplete(task)}
                 onOpen={() => onOpen(task)}
               />
@@ -613,10 +615,13 @@ function ProjectTasks({
 
 function ProjectTaskRow({
   task,
+  blockedCaption,
   onComplete,
   onOpen,
 }: {
   task: Task;
+  // Why the Task waits, or null when nothing blocks it.
+  blockedCaption: string | null;
   onComplete: () => void;
   onOpen: () => void;
 }) {
@@ -629,6 +634,7 @@ function ProjectTaskRow({
     isDragging,
   } = useSortable({ id: task.id });
   const today = useLocalDay();
+  const flashing = useReleaseFlash(task.id);
   const scheduled = task.showUpDate == null ? null : scheduleLabel(task.showUpDate, today);
   const dragStyle = {
     transform: CSS.Transform.toString(transform),
@@ -641,7 +647,7 @@ function ProjectTaskRow({
     <li
       ref={setNodeRef}
       style={dragStyle}
-      className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5"
+      className={cn("flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5", flashing && "release-flash")}
     >
       <button
         type="button"
@@ -668,10 +674,23 @@ function ProjectTaskRow({
       <button
         type="button"
         aria-label={`Complete "${task.text}"`}
-        className="size-5 shrink-0 rounded-full border-2 border-muted-foreground/50 transition-colors hover:border-primary hover:bg-primary/10"
+        className={cn(
+          "size-5 shrink-0 rounded-full border-2 transition-colors hover:border-primary hover:bg-primary/10",
+          blockedCaption ? "border-dashed border-muted-foreground/40" : "border-muted-foreground/50",
+        )}
         onClick={onComplete}
       />
-      <button type="button" className="min-w-0 flex-1 break-words text-left text-sm" aria-label={[`Edit "${task.text}"`, scheduled && `scheduled ${scheduled}`, taskRecurrenceLabel(task)].filter(Boolean).join(", ")} onClick={onOpen}><span>{task.text}</span>{scheduled ? <span className="block text-xs text-muted-foreground">Scheduled · {scheduled}</span> : null}<TaskRecurrence task={task} /></button>
+      <button type="button" className="min-w-0 flex-1 break-words text-left text-sm"
+        aria-label={blockedCaption
+          ? `Edit "${task.text}", blocked, ${blockedCaption}`
+          : [`Edit "${task.text}"`, scheduled && `scheduled ${scheduled}`, taskRecurrenceLabel(task)].filter(Boolean).join(", ")}
+        onClick={onOpen}>
+        <span className={blockedCaption ? "text-muted-foreground" : undefined}>{task.text}</span>
+        {blockedCaption
+          ? <span className="block truncate text-xs text-muted-foreground">{blockedCaption}</span>
+          : scheduled ? <span className="block text-xs text-muted-foreground">Scheduled · {scheduled}</span> : null}
+        <TaskRecurrence task={task} />
+      </button>
     </li>
   );
 }
@@ -682,175 +701,51 @@ function ProjectAddMenu({ project, onOpen }: { project: Project; onOpen: (kind: 
     <PopoverTrigger asChild><Button aria-label={`Add to ${project.title}`}>+ Add</Button></PopoverTrigger>
     <PopoverContent align="end" className="flex w-56 flex-col gap-1 p-1">
       <p className="px-3 py-2 text-sm font-semibold">Add to {project.title}</p>
-      {([["task", "Task"], ["waiting", "Waiting condition"], ["after", "After project"], ["project", "Project"]] as const).map(([kind, label]) => <Button key={kind} variant="ghost" onClick={() => { setMenuOpen(false); onOpen(kind); }}>{label}</Button>)}
+      {([["task", "Task"], ["project", "Project"]] as const).map(([kind, label]) => <Button key={kind} variant="ghost" onClick={() => { setMenuOpen(false); onOpen(kind); }}>{label}</Button>)}
     </PopoverContent>
   </Popover></div>;
 }
 
-function conditionLabel(condition: WaitingCondition): string {
-  return condition.kind === "free-text" ? condition.text : "";
-}
-
-function ProjectRelations({
+// The open Waiting conditions that hold this Project's Tasks, each with
+// Resolve and the Tasks elsewhere it also holds.
+function ProjectWaitingOn({
   project,
-  waitsApi,
-  projects,
-  onError,
+  data,
+  onResolve,
 }: {
   project: Project;
-  waitsApi: TodoWaits;
-  projects: Project[];
-  onError: (message: string) => void;
+  data: BlockerData;
+  onResolve: (conditionId: string) => void;
 }) {
-  const navigate = useNavigate();
-  const { data: allConditions } = useLiveQuery((q) =>
-    q.from({ w: waitsApi.collection }),
-  );
-  const conditions = allConditions ?? [];
-  const afters = projectAfters(project.id, conditions, projects);
-  const waiting = conditions.filter(
-    (condition: WaitingCondition) =>
-      condition.projectId === project.id && !isProjectAfter(condition),
-  );
-  const [waitingOpen, setWaitingOpen] = useState(false);
-  const [afterOpen, setAfterOpen] = useState(false);
-  const [text, setText] = useState("");
-
-  const write = (tx: { when: (state: "settled") => Promise<unknown> }): void => {
-    tx.when("settled").catch((error) => onError(messageOf(error)));
-  };
-  const addWaiting = () => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    write(waitsApi.addWaiting(project.id, trimmed));
-    setText("");
-    setWaitingOpen(false);
-  };
-  const addAfter = (afterProjectId: string) => {
-    write(waitsApi.addAfter(project.id, afterProjectId));
-    setAfterOpen(false);
-  };
-
-  if (waiting.length === 0 && afters.length === 0) return null;
-
+  const index = blockerIndex(data);
+  const projectOf = (task: Task) => (task.parent?.kind === "project" ? task.parent.projectId : null);
+  const waits = data.conditions.flatMap((condition) => {
+    const held = conditionHolds(condition.id, index);
+    if (!held.some((task) => projectOf(task) === project.id)) return [];
+    const also = held.filter((task) => projectOf(task) !== project.id).map((task) => {
+      const icon = index.projects.get(projectOf(task) ?? "")?.icon;
+      return `${icon ? `${icon} ` : ""}${shorten(task.text, 28)}`;
+    });
+    return [{ condition, also: also.length ? `Also holds ${also.join(", ")}` : null }];
+  });
+  if (!waits.length) return null;
   return (
-    <div className="flex flex-col gap-6">
-      {waiting.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="waiting-heading">
-          <div className="flex min-h-12 items-center justify-between gap-3">
-            <h2 id="waiting-heading" className="text-sm font-semibold text-muted-foreground">
-              Waiting on
-            </h2>
-            <Popover open={waitingOpen} onOpenChange={setWaitingOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label="Add waiting condition">
-                  +
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="flex w-80 flex-col gap-3">
-                <h3 className="font-semibold">Add waiting condition</h3>
-                <Input
-                  value={text}
-                  aria-label="Waiting condition"
-                  placeholder="What are you waiting for?"
-                  autoFocus
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") addWaiting();
-                  }}
-                />
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={() => setWaitingOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={addWaiting} disabled={!text.trim()}>
-                    Add
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-          <ul className="flex flex-col gap-1">
-            {waiting.map((condition) => {
-              const label = conditionLabel(condition);
-              return (
-                <li key={condition.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Resolve condition: ${label}`}
-                    onClick={() => write(waitsApi.resolveWaiting(condition.id))}
-                  >
-                    Resolve
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete condition: ${label}`}
-                    onClick={() => write(waitsApi.remove(condition.id))}
-                  >
-                    Remove
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {afters.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="after-heading">
-          <div className="flex min-h-12 items-center justify-between gap-3">
-            <h2 id="after-heading" className="text-sm font-semibold text-muted-foreground">
-              After
-            </h2>
-            <Popover open={afterOpen} onOpenChange={setAfterOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label="Add After project">
-                  +
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="flex w-80 flex-col gap-2">
-                <h3 className="font-semibold">After project</h3>
-                <ProjectOptionList projects={projects} conditions={conditions}
-                  afterSourceProjectId={project.id} emptyCopy="No available projects"
-                  onPick={(candidateId) => { if (candidateId) addAfter(candidateId); }} />
-              </PopoverContent>
-            </Popover>
-          </div>
-          <ul className="flex flex-col gap-1">
-            {afters.map(({ relationship, target }) => (
-              <li key={relationship.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
-                <button
-                  type="button"
-                  aria-label={`Open project ${target?.title ?? "After project"}`}
-                  className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left"
-                  disabled={!target}
-                  onClick={() => {
-                    if (target) void navigate(`/projects/${target.id}`);
-                  }}
-                >
-                  <span className="shrink-0 text-lg" aria-hidden>{target?.icon ?? "📁"}</span>
-                  <span className="min-w-0 flex-1 whitespace-normal text-sm font-medium">
-                    {target?.title ?? "Another project"}
-                  </span>
-                  <span className="text-muted-foreground" aria-hidden>›</span>
-                </button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Remove After relationship with ${target?.title ?? "project"}`}
-                  onClick={() => write(waitsApi.remove(relationship.id))}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+    <section className="flex flex-col gap-2" aria-labelledby="waiting-heading">
+      <h2 id="waiting-heading" className="text-sm font-semibold text-muted-foreground">Waiting on</h2>
+      <ul className="divide-y rounded-xl bg-muted">
+        {waits.map(({ condition, also }) => (
+          <li key={condition.id} className="flex items-center gap-3 py-2 pl-3 pr-1 text-sm">
+            <span aria-hidden>{WAITING_GLYPH}</span>
+            <span className="min-w-0 flex-1">
+              {condition.text}
+              {also ? <span className="block text-xs text-muted-foreground">{also}</span> : null}
+            </span>
+            <Button variant="ghost" size="sm" aria-label={`Resolve condition: ${condition.text}`} onClick={() => onResolve(condition.id)}>
+              Resolve
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
-

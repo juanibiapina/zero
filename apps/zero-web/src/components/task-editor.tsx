@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { MEDICINE_TASK_ICON, TaskDraft, messageOf, taskMedicineId, taskProjectId, undoableAction, type Project, type Task, type TaskdoReplica, type WaitingCondition } from "@zero/agent-core";
+import { MEDICINE_TASK_ICON, TaskDraft, isBlocked, messageOf, openBlockers, taskBlockedCaption, taskMedicineId, taskProjectId, undoableAction, type Project, type Task, type TaskdoReplica, type WaitingCondition } from "@zero/agent-core";
+import { AFTER_GLYPH, BlockerSheet, WAITING_GLYPH } from "@/components/blocker-sheet";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { TaskFields } from "@/components/task-fields";
@@ -27,7 +28,11 @@ export function useTaskEditor({ replica, projects, tasks, conditions, currentPro
   const selectedMedicineId = selected ? taskMedicineId(selected) : null;
   const selectedMedicine = selectedMedicineId ? replica.snapshot().medicines.find((medicine) => medicine.id === selectedMedicineId) : undefined;
   const fail = (error: unknown) => { onError(messageOf(error)); reportTodoError(error); };
-  const completion = useTaskCompletionFeedback({ replica, projects, today, onError: fail });
+  const data = useMemo(() => ({ tasks, projects, conditions }), [tasks, projects, conditions]);
+  const [blocking, setBlocking] = useState(false);
+  const blocked = selected ? isBlocked(selected, data) : false;
+  const blockers = selected ? openBlockers(selected, data) : [];
+  const completion = useTaskCompletionFeedback({ replica, projects, data, today, onError: fail });
 
   const commitDraft = (): Task | null => {
     if (!selected) return null;
@@ -76,6 +81,7 @@ export function useTaskEditor({ replica, projects, tasks, conditions, currentPro
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="12" r="9" /></svg>
             </Button>}
             dateField={{ onOpen: commitDraft,
+              note: blocked ? "A date doesn’t bring a blocked Task to Home. It shows on its day once nothing blocks it." : undefined,
               onPick: (date) => {
                 const task = commitDraft();
                 if (!task || task.showUpDate === date) return;
@@ -92,13 +98,21 @@ export function useTaskEditor({ replica, projects, tasks, conditions, currentPro
                 undoableAction({ message: "Completed forever", act: () => replica.tasks.completeForever(task.id), undo: () => replica.tasks.reopen(task), onError: fail });
               } : undefined,
             }}
-            projectField={selectedMedicine ? undefined : { projects, conditions, projectId: taskProjectId(selected), onPick: move, onOpen: commitDraft }}
+            projectField={selectedMedicine ? undefined : { projects, tasks, conditions, projectId: taskProjectId(selected), onPick: move, onOpen: commitDraft }}
+            note={blocked ? blockers.length > 1 ? "Off Home until these resolve." : "Off Home until this resolves." : null}
           >
+            <Button type="button" variant={blocked ? "secondary" : "outline"} aria-label="Waits for" className="max-w-full"
+              onClick={() => { if (commitDraft()) setBlocking(true); }}>
+              <span aria-hidden>{blocked && blockers[0].kind !== "waiting" ? AFTER_GLYPH : WAITING_GLYPH}</span>
+              <span className="truncate">{taskBlockedCaption(selected, data) ?? "Waits for…"}</span>
+            </Button>
             {selectedMedicine ? <Button type="button" variant="outline" aria-label={`Open medicine ${selectedMedicine.name}`} onClick={() => { if (commitDraft()) { setSelectedId(null); void navigate(`/medicines/${selectedMedicine.id}`); } }}><span aria-hidden>{MEDICINE_TASK_ICON}</span>For {selectedMedicine.name}</Button> : null}
             {selectedProject && selectedProject.id !== currentProjectId ? <Button type="button" variant="ghost" aria-label={`Open project ${selectedProject.title}`} onClick={() => { if (commitDraft()) { setSelectedId(null); void navigate(`/projects/${selectedProject.id}`); } }}>Open project</Button> : null}
           </TaskFields>
         </form> : null}
       </Sheet>
+      <BlockerSheet open={blocking} task={selected} data={data} replica={replica} today={today}
+        onClose={() => setBlocking(false)} onError={(message) => onError(message)} />
       {completion.composer}
     </>,
   };

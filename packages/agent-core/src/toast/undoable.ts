@@ -44,3 +44,32 @@ export function undoableAction(opts: {
     },
   });
 }
+
+// The same Undo snackbar for actions that write through the model instead of a
+// collection (several rows at once, or rows a collection does not hold). It
+// raises the toast once the write lands, and Undo receives what act returned.
+export async function undoableWrite<T>(opts: {
+  message: string | ((value: T) => string);
+  act: () => Promise<T>;
+  undo: (value: T) => Promise<void>;
+  onError: (message: string) => void;
+  description?: string | ((value: T) => string | undefined);
+  link?: ToastAction;
+}): Promise<void> {
+  let value: T;
+  try {
+    value = await opts.act();
+  } catch (e) {
+    opts.onError(messageOf(e));
+    return;
+  }
+  toast(typeof opts.message === "function" ? opts.message(value) : opts.message, {
+    id: "undo",
+    description: typeof opts.description === "function" ? opts.description(value) : opts.description,
+    link: opts.link,
+    action: {
+      label: "Undo",
+      onPress: () => { opts.undo(value).catch((e) => opts.onError(messageOf(e))); },
+    },
+  });
+}

@@ -62,8 +62,8 @@ describe("browser guest workspaces", () => {
     const prerequisite = guest.projects.add("Permit");
     await prerequisite.when("settled");
     const prerequisiteId = String(prerequisite.mutations[0].key);
-    await guest.waits.addWaiting(projectId, "Builder reply").when("settled");
-    await guest.waits.addAfter(projectId, prerequisiteId).when("settled");
+    await guest.tasks.add("Hire the builder", null, projectId, null, [{ kind: "project", projectId: prerequisiteId }]).when("settled");
+    await guest.waits.waitFor({ text: "Builder reply" }, [], { text: "Sign the contract", projectId });
     const parsed = parseSchedule("Inspect every Monday", { today: "2026-09-30", weekStartsOn: "MO" });
     if (parsed.kind !== "scheduled" || parsed.schedule.kind !== "recurring") throw new Error("Expected recurrence");
     await guest.tasks.add("Inspect", parsed.schedule.recurrence.origin, projectId, parsed.schedule.recurrence).when("settled");
@@ -73,7 +73,9 @@ describe("browser guest workspaces", () => {
     expect(adopted.snapshot().tasks.map((task) => task.text)).toEqual(expect.arrayContaining(["Existing account task", "Inspect"]));
     expect(adopted.snapshot().projects).toEqual(guestSnapshot.projects);
     expect(adopted.snapshot().conditions).toEqual(guestSnapshot.conditions);
-    expect(adopted.snapshot().tasks.find((task) => task.text === "Inspect")).toEqual(guestSnapshot.tasks[0]);
+    for (const text of ["Inspect", "Hire the builder", "Sign the contract"]) {
+      expect(adopted.snapshot().tasks.find((task) => task.text === text)).toEqual(guestSnapshot.tasks.find((task) => task.text === text));
+    }
     await adopted.close();
     const reopened = await open("account-a");
     expect(reopened.snapshot()).toEqual(adopted.snapshot());

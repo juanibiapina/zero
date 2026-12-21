@@ -35,7 +35,7 @@ function HydratedHomeAppIconSync({ replica }: { replica: TaskdoReplica }) {
 
   const hydrated = !tasksLoading && !projectsLoading && !conditionsLoading;
   const icon = hydrated
-    ? iconForTaskCount(homeTasks(tasks ?? [], projects ?? [], conditions ?? [], today).length)
+    ? iconForTaskCount(homeTasks({ tasks: tasks ?? [], projects: projects ?? [], conditions: conditions ?? [] }, today).length)
     : undefined;
 
   useEffect(() => {

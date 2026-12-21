@@ -271,13 +271,14 @@ describe("zero-todo commands", () => {
   });
 
   it("deletes a Project only with --yes when it cannot ask", async () => {
-    zero.api = () => ({ status: 200, body: { removed: { tasks: 2, conditions: 0, afters: 0 } } });
+    zero.api = () => ({ status: 200, body: { removed: { tasks: 2 } } });
 
     const refused = await zeroTodo(["projects", "delete", "p1"], token);
     const deleted = await zeroTodo(["projects", "delete", "p1", "--yes"], token);
 
     expect(refused.code).toBe(1);
     expect(deleted.code).toBe(0);
+    expect(deleted.stdout).toBe("Deleted p1: 2 Tasks\n");
     expect(zero.requests.map((request) => request.method)).toEqual(["DELETE"]);
   });
 

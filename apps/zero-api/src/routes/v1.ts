@@ -31,6 +31,8 @@ const TaskSchema = z.object({
   recordingId: z.string().nullable(),
   createdAt: z.string(),
   completedAt: z.string().nullable(),
+  blockers: z.array(z.unknown()).optional(),
+  blocked: z.boolean().optional(),
 }).loose();
 
 const ProjectSchema = z.object({
@@ -39,7 +41,7 @@ const ProjectSchema = z.object({
   icon: z.string(),
   description: z.string().nullable(),
   state: ProjectState,
-  attention: z.enum(["active", "waiting", "after", "backlog", "done"]).optional(),
+  attention: z.enum(["active", "waiting", "no-next-step", "backlog", "done"]).optional(),
   createdAt: z.string(),
 }).loose();
 
@@ -77,6 +79,8 @@ const TASK_CONFLICTS: Conflicts = {
   "missing-recording": 409,
   "id-conflict": 409,
   "invalid-recurrence": 409,
+  cycle: 409,
+  "missing-blocker": 409,
 };
 
 export const createV1Routes = ({ resolveToday = userToday }: { resolveToday?: ResolveToday } = {}) => {

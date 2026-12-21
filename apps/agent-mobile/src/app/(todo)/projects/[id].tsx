@@ -5,27 +5,28 @@ import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  blockerIndex,
   compareByOrder,
+  conditionHolds,
   isBasisStale,
-  isProjectAfter,
+  isBlocked,
+  markReleased,
   messageOf,
-  projectAfters,
-  projectAfterRemovalImpact,
-  projectAfterRemovalWarning,
-  projectDisplayStatus,
   projectStatusContext,
+  releaseFor,
+  resolveWithUndo,
   scheduleLabel,
-  PROJECT_DISPLAY_STATUS_LABELS,
+  shorten,
+  taskBlockedCaption,
   toast,
   undoableAction,
+  type BlockerData,
   type Project,
   type ProjectEditFields,
   type ProjectState,
   type TodoProjects,
   type Task,
   type TaskdoReplica,
-  type WaitingCondition,
-  type TodoWaits,
   taskProjectId,
 } from '@zero/agent-core';
 import {
@@ -44,6 +45,7 @@ import {
   View,
 } from 'react-native';
 import { BackRow } from '@/components/back-row';
+import { TextButton, WAITING_GLYPH } from '@/components/blocker-sheet';
 import { EmojiPickerSheet } from '@/components/emoji-picker-sheet';
 import { ProjectDescription } from '@/components/project-description';
 import { Input } from '@/components/ui/input';
@@ -66,10 +68,6 @@ const ADD_ICON = Icon.select({
   ios: 'plus',
   android: import('@expo/material-symbols/add.xml'),
 });
-const REMOVE_ICON = Icon.select({
-  ios: 'xmark',
-  android: import('@expo/material-symbols/close_small.xml'),
-});
 const STATUS_DISCLOSURE_ICON = Icon.select({
   ios: 'chevron.down',
   android: import('@expo/material-symbols/keyboard_arrow_down.xml'),
@@ -78,16 +76,12 @@ const REFRESH_ICON = Icon.select({
   ios: 'arrow.clockwise',
   android: import('@expo/material-symbols/refresh.xml'),
 });
-const ROW_DISCLOSURE_ICON = Icon.select({
-  ios: 'chevron.right',
-  android: import('@expo/material-symbols/chevron_right.xml'),
-});
 
 // A project's own screen (pushed within the Projects tab). React Native owns the
 // layout while @expo/ui supplies leaf icons and the short status sheet. Identity,
-// dominant status, description, manual Waiting, After relationships, and Tasks
-// are sibling regions in that order. Text creation and Project pickers use the
-// shared React Native add drawer.
+// status, description, the Waiting conditions that hold its Tasks, and Tasks
+// are sibling regions in that order. Blocked Tasks stay in manual order, dimmed.
+// Text creation and Project pickers use the shared React Native add drawer.
 // See docs/entities/project.md.
 export default function ProjectDetailScreen() {
   const replica = useTodoReplica();
@@ -228,10 +222,12 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
   const list = useMemo(() => projects ?? [], [projects]);
   const tasks = useMemo(() => openTasks ?? [], [openTasks]);
   const conds = useMemo(() => conditions ?? [], [conditions]);
+  const data = useMemo<BlockerData>(() => ({ tasks, projects: list, conditions: conds }), [tasks, list, conds]);
   // Keep the outgoing workspace mounted during the native back transition.
   // Replacing its list with the missing-project view while Android is popping
   // the screen can reparent Fabric views that still belong to the list.
   const [deletingProject, setDeletingProject] = useState<Project | null>(null);
+  const today = useLocalDay();
   const project = list.find((p) => p.id === id)
     ?? (deletingProject?.id === id ? deletingProject : null);
 
@@ -271,11 +267,13 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
 
   const completeProject = useCallback(() => {
     if (!project) return;
+    const release = releaseFor(replica, { kind: 'project-done', id: project.id }, today);
     undoableAction({
       message: 'Project completed',
-      description: `${project.icon} ${project.title}`,
+      description: release.line ?? `${project.icon} ${project.title}`,
       act: () => {
         const tx = api.setState(project.id, 'done');
+        markReleased(release.ids);
         return tx;
       },
       undo: () => {
@@ -284,15 +282,14 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
       },
       onError: () => reportProjectFailure('Project update failed · Retry'),
     });
-  }, [api, project]);
+  }, [api, project, replica, today]);
 
   const commitDelete = useCallback(() => {
     if (!project) return;
     setError(null);
     // The write lives on the shared replica, not this screen, so it
     // persists even though we pop away immediately — no toast, no deferred window.
-    // The canonical model cascades the project's tasks and waiting conditions
-    // in the same local write.
+    // The canonical model deletes the project's tasks in the same local write.
     const failed = () => reportProjectFailure('Delete failed · Retry');
     try {
       setDeletingProject(project);
@@ -326,7 +323,6 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
     openTasks: tasks,
     conditions: conds,
     currentProjectId: id,
-    onAddWaiting: (destination) => add.open('waiting', destination),
     onError: setError,
   });
 
@@ -339,9 +335,12 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
   }, [add, flushDraft]);
 
   const { refreshing, onRefresh } = usePullRefresh(replica.refresh);
-  const today = useLocalDay();
   const presentationOf = useCallback(
     (task: Task) => {
+      if (isBlocked(task, data)) {
+        const reason = taskBlockedCaption(task, data);
+        return { blocked: true, caption: reason, accessibilityLabel: `Edit "${task.text}", blocked, ${reason}` };
+      }
       const scheduled =
         task.showUpDate == null
           ? null
@@ -353,7 +352,7 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
         }`,
       };
     },
-    [today],
+    [data, today],
   );
 
   // Still hydrating the collection: hold a blank screen rather than flash a
@@ -374,11 +373,8 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
     );
   }
 
-  const displayStatus = projectDisplayStatus(project, conds, list);
-  const statusContext = projectStatusContext(project, conds, list)?.label;
-  const statusLabel = `${PROJECT_DISPLAY_STATUS_LABELS[displayStatus]}${
-    statusContext ? ` · ${statusContext}` : ''
-  }`;
+  const status = projectStatusContext(project, data);
+  const statusLabel = status.label;
 
   return (
     <View
@@ -399,6 +395,19 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
         presentationOf={presentationOf}
         swipeAction="schedule-today"
         keyboardShouldPersistTaps="handled"
+        empty={
+          <View className="items-start gap-3 px-screen-x py-6">
+            <Text variant="subtitle">No next step yet.</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add a task"
+              onPress={() => add.open('task')}
+              className="min-h-12 justify-center rounded-full bg-accent-soft px-5"
+            >
+              <Text className="font-semibold text-accent">Add a task</Text>
+            </Pressable>
+          </View>
+        }
         header={
           <>
             {error ? (
@@ -411,9 +420,7 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
               <ProjectHeader
                 project={project}
                 statusLabel={statusLabel}
-                deletionWarning={projectAfterRemovalWarning(
-                  projectAfterRemovalImpact(project.id, conds, list),
-                )}
+                statusActive={status.status === 'active'}
                 onEdit={commitEdit}
                 title={draft.title}
                 onChangeTitle={(value) => changeDraft('title', value)}
@@ -439,13 +446,12 @@ function ProjectDetail({ replica }: { replica: TaskdoReplica }) {
                 }}
               />
 
-              <ProjectWaits
+              <ProjectWaitingOn
                 project={project}
-                waitsApi={waitsApi}
-                projects={list}
-                onAddWaiting={() => add.open('waiting')}
-                onAddAfter={() => add.open('after')}
-                onError={setError}
+                data={data}
+                onResolve={(conditionId) => {
+                  void resolveWithUndo({ replica, today, onError: setError, conditionId });
+                }}
               />
 
               {projectTasks.length > 0 ? (
@@ -558,7 +564,7 @@ function IconPickerSheet({
 function ProjectHeader({
   project,
   statusLabel,
-  deletionWarning,
+  statusActive,
   onEdit,
   title,
   onChangeTitle,
@@ -569,7 +575,7 @@ function ProjectHeader({
 }: {
   project: Project;
   statusLabel: string;
-  deletionWarning: string | null;
+  statusActive: boolean;
   onEdit: (fields: ProjectEditFields) => void;
   title: string;
   onChangeTitle: (value: string) => void;
@@ -631,7 +637,7 @@ function ProjectHeader({
             if (nativeEvent.event === 'delete') {
               Alert.alert(
                 `Delete “${project.title}”?`,
-                `This permanently deletes the project, all its tasks (including completed tasks), its waiting conditions, and its After relationships. This cannot be undone.${deletionWarning ? ` ${deletionWarning}` : ''}`,
+                'This permanently deletes the project and all its tasks, including completed tasks. This cannot be undone.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Delete', style: 'destructive', onPress: onDelete },
@@ -659,12 +665,14 @@ function ProjectHeader({
           hitSlop={9}
           android_ripple={{ color: ripple }}
           onPress={() => setStatusOpen(true)}
-          className="max-w-full flex-row items-center gap-2 overflow-hidden rounded-full bg-surface-muted px-3 py-1.5"
+          className={statusActive
+            ? 'max-w-full flex-row items-center gap-2 overflow-hidden rounded-full bg-accent-soft px-3 py-1.5'
+            : 'max-w-full flex-row items-center gap-2 overflow-hidden rounded-full bg-surface-muted px-3 py-1.5'}
         >
           <Text
             variant="caption"
             numberOfLines={1}
-            className="font-medium"
+            className={statusActive ? 'shrink font-medium text-accent' : 'shrink font-medium'}
           >
             {statusLabel}
           </Text>
@@ -724,14 +732,14 @@ function ProjectSectionHeader({
   onAdd,
 }: {
   title: string;
-  addLabel: string;
-  onAdd: () => void;
+  addLabel?: string;
+  onAdd?: () => void;
 }) {
   const accent = useColor('--color-accent');
   return (
     <View className="min-h-12 flex-row items-center justify-between px-screen-x">
       <Text variant="section">{title}</Text>
-      <Pressable
+      {onAdd ? <Pressable
         accessibilityRole="button"
         accessibilityLabel={addLabel}
         className="min-h-12 min-w-12 items-center justify-center"
@@ -742,152 +750,56 @@ function ProjectSectionHeader({
             <Icon name={ADD_ICON} size={22} color={accent} />
           </Host>
         </View>
-      </Pressable>
+      </Pressable> : null}
     </View>
   );
 }
 
-function RemoveAction({
-  accessibilityLabel,
-  onPress,
-  roomy = false,
-}: {
-  accessibilityLabel: string;
-  onPress: () => void;
-  roomy?: boolean;
-}) {
-  const muted = useColor('--color-foreground-muted');
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      className={
-        roomy
-          ? 'min-h-14 min-w-16 items-center justify-center px-2'
-          : 'min-h-12 min-w-12 items-center justify-center'
-      }
-      onPress={onPress}
-    >
-      <View pointerEvents="none" importantForAccessibility="no">
-        <Host matchContents>
-          <Icon name={REMOVE_ICON} size={20} color={muted} />
-        </Host>
-      </View>
-    </Pressable>
-  );
-}
-
-function conditionLabel(condition: WaitingCondition): string {
-  return condition.kind === 'free-text' ? condition.text : '';
-}
-
-function ProjectWaits({
+// The open Waiting conditions that hold this Project's Tasks, each with
+// Resolve and the Tasks elsewhere it also holds.
+function ProjectWaitingOn({
   project,
-  waitsApi,
-  projects,
-  onAddWaiting,
-  onAddAfter,
-  onError,
+  data,
+  onResolve,
 }: {
   project: Project;
-  waitsApi: TodoWaits;
-  projects: Project[];
-  onAddWaiting: () => void;
-  onAddAfter: () => void;
-  onError: (message: string) => void;
+  data: BlockerData;
+  onResolve: (conditionId: string) => void;
 }) {
-  const router = useRouter();
-  const muted = useColor('--color-foreground-muted');
-  const { data: allConditions } = useLiveQuery((q) =>
-    q.from({ w: waitsApi.collection }),
-  );
-  const afters = projectAfters(project.id, allConditions ?? [], projects);
-  const list = (allConditions ?? []).filter(
-    (condition: WaitingCondition) =>
-      condition.projectId === project.id &&
-      condition.resolvedAt == null &&
-      !isProjectAfter(condition),
-  );
-  const write = (tx: { when: (state: 'settled') => Promise<unknown> }) => {
-    tx.when('settled').catch((e) => onError(messageOf(e)));
-  };
-
-  if (list.length === 0 && afters.length === 0) return null;
-
+  const index = blockerIndex(data);
+  const waits = data.conditions.flatMap((condition) => {
+    const held = conditionHolds(condition.id, index);
+    if (!held.some((task) => taskProjectId(task) === project.id)) return [];
+    const elsewhere = held.filter((task) => taskProjectId(task) !== project.id);
+    const also = elsewhere.map((task) => {
+      const icon = index.projects.get(taskProjectId(task) ?? '')?.icon;
+      return `${icon ? `${icon} ` : ''}${shorten(task.text, 28)}`;
+    });
+    return [{ condition, also: also.length ? `Also holds ${also.join(', ')}` : null }];
+  });
+  if (!waits.length) return null;
   return (
-    <View className="gap-6">
-      {list.length > 0 ? (
-        <View>
-          <ProjectSectionHeader
-            title="Waiting on"
-            addLabel="Add waiting condition"
-            onAdd={onAddWaiting}
-          />
-          <View className="px-screen-x">
-            {list.map((condition) => {
-              const label = conditionLabel(condition);
-              return (
-                <View key={condition.id} className="flex-row items-center gap-2 py-1">
-                  <Text className="flex-1">{label}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Resolve condition: ${label}`}
-                    className="min-h-12 min-w-12 items-center justify-center"
-                    onPress={() => write(waitsApi.resolveWaiting(condition.id))}
-                  >
-                    <Text variant="caption" className="font-semibold text-accent">
-                      Resolve
-                    </Text>
-                  </Pressable>
-                  <RemoveAction
-                    accessibilityLabel={`Delete condition: ${label}`}
-                    onPress={() => write(waitsApi.remove(condition.id))}
-                  />
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {afters.length > 0 ? (
-        <View>
-          <ProjectSectionHeader
-            title="After"
-            addLabel="Add After project"
-            onAdd={onAddAfter}
-          />
-          {afters.map(({ relationship, target }) => (
-            <View key={relationship.id} className="flex-row items-stretch border-b border-divider">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Open project ${target?.title ?? 'After project'}`}
-                disabled={!target}
-                className="min-h-14 flex-1 flex-row items-center gap-3 px-screen-x py-2"
-                onPress={() => {
-                  if (target) router.push(`/projects/${target.id}`);
-                }}
-              >
-                <Text className="w-6 text-center text-[18px]">{target?.icon ?? '📁'}</Text>
-                <Text className="min-w-0 flex-1 font-medium">
-                  {target?.title ?? 'Another project'}
-                </Text>
-                <View pointerEvents="none" importantForAccessibility="no">
-                  <Host matchContents>
-                    <Icon name={ROW_DISCLOSURE_ICON} size={20} color={muted} />
-                  </Host>
-                </View>
-              </Pressable>
-              <RemoveAction
-                accessibilityLabel={`Remove After relationship with ${target?.title ?? 'project'}`}
-                roomy
-                onPress={() => write(waitsApi.remove(relationship.id))}
-              />
+    <View>
+      <ProjectSectionHeader title="Waiting on" />
+      <View className="mx-screen-x rounded-2xl bg-surface-muted">
+        {waits.map(({ condition, also }, position) => (
+          <View
+            key={condition.id}
+            className={position > 0 ? 'flex-row items-center gap-3 border-t border-divider py-1 pl-3' : 'flex-row items-center gap-3 py-1 pl-3'}
+          >
+            <Text importantForAccessibility="no">{WAITING_GLYPH}</Text>
+            <View className="min-w-0 flex-1 py-2">
+              <Text className="text-[15px]">{condition.text}</Text>
+              {also ? <Text variant="caption">{also}</Text> : null}
             </View>
-          ))}
-        </View>
-      ) : null}
+            <TextButton
+              label="Resolve"
+              accessibilityLabel={`Resolve condition: ${condition.text}`}
+              onPress={() => onResolve(condition.id)}
+            />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
-

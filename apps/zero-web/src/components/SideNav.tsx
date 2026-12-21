@@ -70,6 +70,24 @@ function FolderIcon({ className }: { className?: string }) {
   );
 }
 
+function HourglassIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M6 2h12M6 22h12" />
+      <path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10" />
+    </svg>
+  );
+}
+
 function CartIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -111,6 +129,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/home", label: "Home", icon: InboxIcon },
   { to: "/upcoming", label: "Upcoming", icon: CalendarIcon },
   { to: "/projects", label: "Projects", icon: FolderIcon },
+  { to: "/waiting", label: "Waiting", icon: HourglassIcon },
   { to: "/shopping", label: "Shopping", icon: CartIcon },
   { to: "/medicines", label: "Medicines", icon: MedicineIcon },
 ];

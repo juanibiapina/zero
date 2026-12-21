@@ -1,8 +1,6 @@
 import {
   RecordingModel,
   TodoModel,
-  type ProjectAfter,
-  type ProjectAfterConflict,
   type ProjectDefaults,
   type ProjectState,
   type Project,
@@ -12,21 +10,14 @@ import {
   type TaskParent,
   type TodoIssue,
   type Transcript,
-  type WaitingCondition,
 } from "@zero/agent-core";
 import { findTodoOperation, runTodoOperation, type OperationOutcome } from "@zero/agent-core/operations";
 import type { Recurrence } from "@zeroapps/recurrence";
 import type { MergeableStore } from "tinybase";
 
-export type AddProjectAfterResult =
-  | { relationship: ProjectAfter }
-  | { conflict: ProjectAfterConflict };
-
 export type ConditionRecovery = {
   conditionId: string;
-  projectId: string | null;
-  refId: string | null;
-  reason: "invalid-row" | "missing-source" | "missing-target" | "target-done" | "self" | "duplicate" | "cycle";
+  reason: "invalid-row";
 };
 
 export type TaskRecovery = {
@@ -117,7 +108,7 @@ export class TaskDomain {
     return result.value;
   }
 
-  async deleteProject(id: string): Promise<{ tasks: number; conditions: number; afters: number }> {
+  async deleteProject(id: string): Promise<{ tasks: number }> {
     await this.assertActive();
     const result = this.model.deleteProject(id);
     if (!result.ok) throw new Error("unreachable project delete conflict");
@@ -125,49 +116,11 @@ export class TaskDomain {
     return result.value;
   }
 
-  listWaitingConditions(): WaitingCondition[] {
-    return this.model.project().conditions;
-  }
-
   listConditionRecoveries(): ConditionRecovery[] {
     return this.issues().flatMap((issue) => {
       if (issue.table !== "conditions") return [];
-      const reason = issue.reason === "invalid-condition" || issue.reason === "invalid-waiting" || issue.reason === "invalid-after"
-        ? "invalid-row" as const
-        : issue.reason;
-      return [{ conditionId: issue.id, projectId: issue.projectId, refId: issue.refId, reason }];
+      return [{ conditionId: issue.id, reason: "invalid-row" as const }];
     });
-  }
-
-  async addWaitingCondition(id: string, projectId: string, text: string): Promise<WaitingCondition | null> {
-    await this.assertActive();
-    const result = this.model.createWaiting(id, projectId, text);
-    if (!result.ok) return null;
-    if (result.changed) await this.save();
-    return result.value;
-  }
-
-  async addProjectAfter(id: string, projectId: string, refId: string): Promise<AddProjectAfterResult> {
-    await this.assertActive();
-    const result = this.model.createAfter(id, projectId, refId);
-    if (!result.ok) return { conflict: result.conflict };
-    if (result.changed) await this.save();
-    return { relationship: result.value };
-  }
-
-  async resolveWaitingCondition(id: string): Promise<WaitingCondition | null> {
-    await this.assertActive();
-    const result = this.model.resolveWaiting(id);
-    if (!result.ok) return null;
-    if (result.changed) await this.save();
-    return result.value;
-  }
-
-  async deleteWaitingCondition(id: string): Promise<void> {
-    await this.assertActive();
-    const result = this.model.deleteCondition(id);
-    if (!result.ok) throw new Error("unreachable condition delete conflict");
-    if (result.changed) await this.save();
   }
 
   listTasks(): Task[] {
@@ -266,8 +219,6 @@ export class TaskDomain {
 }
 
 export type {
-  ProjectAfter,
-  ProjectAfterConflict,
   ProjectDefaults,
   Project,
   ProjectState,
@@ -275,5 +226,4 @@ export type {
   Task,
   TaskParent,
   Transcript,
-  WaitingCondition,
 } from "@zero/agent-core";

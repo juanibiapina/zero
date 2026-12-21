@@ -32,12 +32,14 @@ export function ChecklistPressable({
   onCheck,
   onPress,
   accessibilityLabel,
+  dashed,
   children,
 }: {
   checkLabel: string;
   onCheck: () => void;
   onPress: () => void;
   accessibilityLabel: string;
+  dashed?: boolean;
   children: ReactNode;
 }) {
   const drag = useReorderableDrag();
@@ -52,7 +54,7 @@ export function ChecklistPressable({
       onLongPress={() => drag()}
       delayLongPress={500}
     >
-      <CheckCircle label={checkLabel} onPress={onCheck} />
+      <CheckCircle label={checkLabel} onPress={onCheck} dashed={dashed} />
       <View className="flex-1 gap-0.5">{children}</View>
     </Pressable>
   );

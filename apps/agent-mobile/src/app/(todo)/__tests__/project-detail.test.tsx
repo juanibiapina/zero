@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, Pressable, Text as RNText, View } from 'react-native';
-import { defaultToastController, type Project, type ProjectAttention, type Task } from '@zero/agent-core';
+import { defaultToastController, type Project, type Task, type WaitingCondition } from '@zero/agent-core';
 
 import {
   createInMemoryTodoData,
@@ -112,25 +112,12 @@ const task = (id: string, text: string, over: Partial<Task> = {}): Task => ({
   parent: projectParent('1'),
   recordingId: null,
   sortKey: null,
+  blockers: [],
   ...over,
 });
-const waiting = (): ProjectAttention => ({
+const waiting = (): WaitingCondition => ({
   id: 'wait',
-  projectId: '1',
-  kind: 'free-text',
   text: 'the letter comes back',
-  refId: null,
-  targetStatus: null,
-  resolvedAt: null,
-  createdAt: '2026-09-01T00:00:00.000Z',
-});
-const after = (): ProjectAttention => ({
-  id: 'after',
-  projectId: '1',
-  kind: 'project-status',
-  text: null,
-  refId: '2',
-  targetStatus: 'done',
   resolvedAt: null,
   createdAt: '2026-09-01T00:00:00.000Z',
 });
@@ -272,49 +259,85 @@ describe('ProjectDetailScreen', () => {
     expect([...screen.data.replica!.tasks.collection.values()][0]?.parent).toEqual({ kind: 'project', projectId: '1' });
   });
 
-  it('adds a Waiting item from the completed task snackbar', async () => {
-    const screen = await renderScreen({ tasks: [task('t', 'register for the race')] });
-    await waitFor(() => expect(screen.getByText('register for the race')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Complete "register for the race"'));
+  it('chains new tasks with Then, each waiting for the one before', async () => {
+    const screen = await renderScreen({ tasks: [task('first', 'Get an estimation', { showUpDate: null })] });
+    await waitFor(() => expect(screen.getByText('Get an estimation')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Add'));
+    await fireEvent.press(screen.getByTestId('quick-add-then'));
+    expect(screen.getByText('Then · after “Get an estimation”')).toBeTruthy();
+    const input = screen.getByPlaceholderText('Add a task');
+    for (const text of ['Decide when', 'Book the painter', 'Paint']) {
+      await fireEvent.changeText(input, text);
+      await fireEvent(input, 'submitEditing');
+      await waitFor(() => expect(screen.getByText(`↪\uFE0E ${text}`)).toBeTruthy());
+    }
 
-    const toast = defaultToastController.getSnapshot()[0];
-    expect(toast?.description).toBe('📁 Run a 5K');
-    expect(toast?.secondaryAction?.label).toBe('Waiting…');
-    await act(async () => toast?.secondaryAction?.onPress());
-    const input = await waitFor(() => screen.getByLabelText('Waiting on'));
-    await fireEvent.changeText(input, 'the bib arrives');
-    await fireEvent(input, 'submitEditing');
-
-    await waitFor(() => expect(screen.getByText('the bib arrives')).toBeTruthy());
-    expect([...screen.data.replica!.waits.collection.values()].map((wait) => wait.text)).toEqual(['the bib arrives']);
+    const byText = (text: string) => [...screen.data.replica!.tasks.collection.values()].find((t) => t.text === text)!;
+    expect(byText('Decide when').blockers).toEqual([{ kind: 'task', taskId: 'first' }]);
+    expect(byText('Book the painter').blockers).toEqual([{ kind: 'task', taskId: byText('Decide when').id }]);
+    expect(byText('Paint').blockers).toEqual([{ kind: 'task', taskId: byText('Book the painter').id }]);
   });
 
-  it('resolves a Waiting item immediately', async () => {
-    const screen = await renderScreen({ waits: [waiting()] });
-    await waitFor(() => expect(screen.getByText('the letter comes back')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Resolve condition: the letter comes back'));
-
-    await waitFor(() => expect(screen.queryByText('the letter comes back')).toBeNull());
-    expect(screen.data.replica!.waits.collection.get('wait')?.resolvedAt).not.toBeNull();
-  });
-
-  it('opens and removes an After relationship through its public controls', async () => {
+  it('dims blocked tasks in order, names why, and lists what the project waits on', async () => {
     const screen = await renderScreen({
-      projects: [project('1', 'Move house'), project('2', 'Sell old house', { icon: '🏠' })],
-      waits: [after()],
+      projects: [project('1', 'Paperwork'), project('2', 'Insurance', { icon: '🛡️' })],
+      conditions: [waiting()],
+      tasks: [
+        task('a', 'Pay the bill', { sortKey: 'a0', blockers: [{ kind: 'waiting', conditionId: 'wait' }] }),
+        task('b', 'File the receipt', { sortKey: 'a1', blockers: [{ kind: 'task', taskId: 'a' }] }),
+        task('c', 'Send Debeka the letter', { parent: projectParent('2'), blockers: [{ kind: 'waiting', conditionId: 'wait' }] }),
+      ],
     });
-    await waitFor(() => expect(screen.getByText('After · 🏠 Sell old house')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Open project Sell old house'));
-    expect(mockPush).toHaveBeenCalledWith('/projects/2');
-    await fireEvent.press(screen.getByLabelText('Remove After relationship with Sell old house'));
-    await waitFor(() => expect(screen.queryByText('After')).toBeNull());
-    expect(screen.data.replica!.waits.collection.get('after')).toBeUndefined();
+    await waitFor(() => expect(screen.getAllByLabelText(/^Edit "/)).toHaveLength(2));
+    expect(screen.getAllByLabelText(/^Edit "/).map((row) => row.props.accessibilityLabel)).toEqual([
+      'Edit "Pay the bill", blocked, Waiting: the letter comes back',
+      'Edit "File the receipt", blocked, After Pay the bill',
+    ]);
+    expect(screen.getByLabelText('Project status: Waiting · the letter comes back')).toBeTruthy();
+    expect(screen.getByText('Also holds 🛡️ Send Debeka the letter')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Resolve condition: the letter comes back'));
+    await waitFor(() => expect(screen.getByLabelText('Project status: Active · 1 to do')).toBeTruthy());
+    expect(defaultToastController.getSnapshot()[0]).toMatchObject({
+      message: 'Resolved: the letter comes back',
+      description: '2 tasks are back on Home',
+    });
+    await act(async () => defaultToastController.getSnapshot()[0]?.action?.onPress());
+    await waitFor(() => expect(screen.getByLabelText('Project status: Waiting · the letter comes back')).toBeTruthy());
+  });
+
+  it('adds a blocker from the task editor with After the task above', async () => {
+    const screen = await renderScreen({
+      tasks: [task('a', 'Find the decree', { sortKey: 'a0' }), task('b', 'Send the documents', { sortKey: 'a1' })],
+    });
+    await waitFor(() => expect(screen.getByText('Send the documents')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Edit "Send the documents", scheduled Today'));
+    await fireEvent.press(screen.getByTestId('task-blockers'));
+    await fireEvent.press(screen.getByTestId('blocker-above'));
+
+    await waitFor(() => expect(screen.data.replica!.tasks.collection.get('b')?.blockers)
+      .toEqual([{ kind: 'task', taskId: 'a' }]));
+    expect(screen.getByLabelText('Remove After Find the decree')).toBeTruthy();
+    expect(defaultToastController.getSnapshot()[0]?.message).toBe('Off Home until it resolves');
+
+    await fireEvent.changeText(screen.getByLabelText('What it waits for'), 'the court replies');
+    await fireEvent.press(screen.getByTestId('blocker-create'));
+    await waitFor(() => expect(screen.data.replica!.snapshot().conditions.map((c) => c.text)).toEqual(['the court replies']));
+    expect(screen.data.replica!.tasks.collection.get('b')?.blockers).toHaveLength(2);
+  });
+
+  it('shows the next step is missing when the project has no open tasks', async () => {
+    const screen = await renderScreen();
+    await waitFor(() => expect(screen.getByLabelText('Project status: No next step')).toBeTruthy());
+    expect(screen.getByText('No next step yet.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Add a task'));
+    expect(screen.getByPlaceholderText('Add a task')).toBeTruthy();
   });
 
   it('moves the project to backlog from its status sheet', async () => {
     const screen = await renderScreen();
-    await waitFor(() => expect(screen.getByLabelText('Project status: Active')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Project status: Active'));
+    await waitFor(() => expect(screen.getByLabelText('Project status: No next step')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Project status: No next step'));
     await fireEvent.press(screen.getByText('Move to backlog'));
 
     await waitFor(() => expect(screen.data.replica!.projects.collection.get('1')?.state).toBe('backlog'));
@@ -322,8 +345,8 @@ describe('ProjectDetailScreen', () => {
 
   it('marks the project done and offers Undo', async () => {
     const screen = await renderScreen();
-    await waitFor(() => expect(screen.getByLabelText('Project status: Active')).toBeTruthy());
-    await fireEvent.press(screen.getByLabelText('Project status: Active'));
+    await waitFor(() => expect(screen.getByLabelText('Project status: No next step')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Project status: No next step'));
     await fireEvent.press(screen.getByText('Mark done'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));

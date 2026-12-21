@@ -109,45 +109,22 @@ const task = (id: string, text: string, projectId: string): Task => ({
   parent: projectParent(projectId),
   recordingId: null,
   sortKey: null,
+  blockers: [],
 });
 
-const dependencyCondition = (
-  id: string,
-  projectId: string,
-  refId: string,
-  createdAt = "2023-01-01T00:00:00.000Z",
-): WaitingCondition => ({
+const waitCondition = (id: string, text: string): WaitingCondition => ({
   id,
-  projectId,
-  kind: "project-status",
-  text: null,
-  refId,
-  targetStatus: "done",
+  text,
   resolvedAt: null,
-  createdAt,
-});
-
-const waitCondition = (
-  id: string,
-  projectId: string,
-  createdAt: string,
-): WaitingCondition => ({
-  id,
-  projectId,
-  kind: "free-text",
-  text: "a reply",
-  refId: null,
-  targetStatus: null,
-  resolvedAt: null,
-  createdAt,
+  createdAt: "2023-01-01T00:00:00.000Z",
 });
 
 function setApi(
   initial: Project[],
   tasks: Task[] = [],
-  waits: WaitingCondition[] = [],
+  conditions: WaitingCondition[] = [],
 ) {
-  const { data } = createInMemoryTodoData({ projects: initial, tasks, waits });
+  const { data } = createInMemoryTodoData({ projects: initial, tasks, conditions });
   h.replica = data.replica;
 }
 
@@ -166,15 +143,7 @@ function renderApp(entries: string[] = ["/projects"]) {
 
 // Open a project's detail screen by clicking its list row.
 async function openDetail(title: string) {
-  let row = screen.queryByRole("button", { name: title });
-  if (!row) {
-    const after = screen.queryByRole("button", { name: /^After/ });
-    if (after) {
-      fireEvent.click(after);
-      await waitFor(() => expect(after).toHaveAttribute("aria-expanded", "true"));
-    }
-    row = await screen.findByRole("button", { name: title });
-  }
+  const row = await screen.findByRole("button", { name: (name) => name.startsWith(`${title}, `) });
   fireEvent.click(row);
   await screen.findByRole("textbox", { name: "Project title" });
 }
@@ -237,35 +206,27 @@ describe("ProjectsPage", () => {
     expect(screen.getByText("🏃")).toBeInTheDocument();
   });
 
-  it("badges each waiting project with how long it has waited, longest-first", async () => {
-    // Both projects are in play with an open condition and no tasks, so both
-    // derive to waiting. "Older" has the earlier condition, so it has waited
-    // longer and must sort above "Newer".
+  it("groups projects by what their tasks can do and names what Waiting ones wait for", async () => {
     setApi(
       [
-        project("1", "Newer wait", "in-play"),
-        project("2", "Older wait", "in-play"),
+        project("1", "Run a 5K"),
+        project("2", "Insurance"),
+        project("3", "Christmas dinner"),
       ],
-      [],
       [
-        waitCondition("cA", "1", "2024-06-01T00:00:00.000Z"),
-        waitCondition("cB", "2", "2023-01-01T00:00:00.000Z"),
+        task("a", "buy shoes", "1"),
+        { ...task("b", "stretch", "1"), blockers: [{ kind: "task", taskId: "a" }] },
+        { ...task("c", "send the letter", "2"), blockers: [{ kind: "waiting", conditionId: "gb" }] },
       ],
+      [waitCondition("gb", "Grundbuch entered")],
     );
     renderApp();
 
-    // Both rows carry a "Waiting …" badge.
-    await screen.findByText("Older wait");
-    const badges = screen.getAllByLabelText(/^Waiting /);
-    expect(badges).toHaveLength(2);
-
-    // Longest wait on top: "Older wait" precedes "Newer wait" in the document.
-    const older = screen.getByText("Older wait");
-    const newer = screen.getByText("Newer wait");
-    expect(
-      older.compareDocumentPosition(newer) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Run a 5K, 1 to do · 1 blocked" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Insurance, Waiting: Grundbuch entered" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Christmas dinner, Add the next step" })).toBeInTheDocument();
+    const headers = screen.getAllByRole("button", { expanded: true }).map((header) => header.textContent);
+    expect(headers).toEqual(["Active· 1", "Waiting· 1", "No next step· 1"]);
   });
 
   it("keeps a project whose only task has a future date Active, without a Waiting badge", async () => {
@@ -283,7 +244,7 @@ describe("ProjectsPage", () => {
     expect(screen.queryByLabelText(/^Waiting/)).toBeNull();
 
     await openDetail("Trip planning");
-    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Project status: Active · 1 to do" })).toBeInTheDocument();
   });
 
   it("folds Backlog until its section is manually expanded", async () => {
@@ -299,31 +260,6 @@ describe("ProjectsPage", () => {
     await act(async () => { await h.replica!.projects.setState("6", "in-play").when("settled"); });
     await act(async () => { await h.replica!.projects.setState("6", "backlog").when("settled"); });
     expect(backlog).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("shows After after Waiting, collapsed by default, with compact context", async () => {
-    setApi(
-      [
-        project("1", "After project"),
-        project("2", "Prerequisite", "in-play", "🏠"),
-        project("3", "Waiting project"),
-      ],
-      [],
-      [
-        dependencyCondition("dependency", "1", "2"),
-        waitCondition("wait", "3", "2023-01-01T00:00:00.000Z"),
-      ],
-    );
-    renderApp();
-
-    const after = await screen.findByRole("button", { name: /^After/ });
-    expect(after).toHaveAttribute("aria-expanded", "false");
-    const waiting = screen.getByRole("button", { name: /^Waiting·/ });
-    expect(
-      waiting.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    fireEvent.click(after);
-    expect(screen.getByText("after 🏠 Prerequisite")).toBeInTheDocument();
   });
 
   it("navigates from a list row to the project's own screen", async () => {
@@ -512,11 +448,12 @@ describe("ProjectsPage", () => {
     expect(snap).toHaveLength(1);
     expect(snap[0].message).toBe("Completed");
     expect(snap[0].description).toBe("📁 Run a 5K");
-    expect(snap[0].secondaryAction?.label).toBe("Waiting for…");
+    expect(snap[0].secondaryAction?.label).toBe("Waiting…");
     expect(snap[0].action?.label).toBe("Undo");
     await act(async () => snap[0].secondaryAction?.onPress());
-    expect(screen.getByRole("textbox", { name: "What are you waiting for?" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("textbox", { name: "Waiting for" })).toBeInTheDocument();
+    expect(screen.getByText("This Project has no open tasks")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await act(async () => {
       snap[0].action?.onPress();
     });
@@ -527,97 +464,66 @@ describe("ProjectsPage", () => {
     );
   });
 
-  it("shows an After relationship separately and navigates to its target", async () => {
+  it("dims blocked tasks in order with their reason and resolves what the project waits on", async () => {
     setApi(
+      [project("1", "Paperwork"), project("2", "Insurance", "in-play", "🛡️")],
       [
-        project("1", "Move house"),
-        project("2", "Sell old house", "in-play", "🏠"),
+        { ...task("a", "Pay the bill", "1"), sortKey: "a0", blockers: [{ kind: "waiting", conditionId: "w" }] },
+        { ...task("b", "File the receipt", "1"), sortKey: "a1", blockers: [{ kind: "task", taskId: "a" }] },
+        { ...task("c", "Send Debeka the letter", "2"), blockers: [{ kind: "waiting", conditionId: "w" }] },
       ],
-      [],
-      [dependencyCondition("dependency", "1", "2")],
+      [waitCondition("w", "the letter comes back")],
     );
     renderApp(["/projects/1"]);
-    await screen.findByRole("textbox", { name: "Project title" });
 
-    expect(screen.getByText("After · 🏠 Sell old house")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument();
-    expect(screen.queryByText("Must be completed first")).toBeNull();
-    expect(screen.queryByText("auto")).toBeNull();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open project Sell old house" }),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Project title" })).toHaveValue(
-        "Sell old house",
-      ),
-    );
-  });
-
-  it("removes only the selected After relationship and recalculates the Project", async () => {
-    setApi(
-      [project("1", "Move house"), project("2", "Sell old house")],
-      [],
-      [dependencyCondition("dependency", "1", "2")],
-    );
-    renderApp(["/projects/1"]);
-    await screen.findByRole("textbox", { name: "Project title" });
-
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "Remove After relationship with Sell old house",
-        }),
-      );
-    });
-
-    await waitFor(() =>
-      expect(screen.queryByRole("heading", { name: "After" })).toBeNull(),
-    );
-    expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.queryByText("Waiting on")).toBeNull();
-  });
-
-  it("adds a free-text waiting condition from the detail screen", async () => {
-    setApi([project("1", "Send tax letter", "in-play")]);
-    renderApp();
-    await openDetail("Send tax letter");
-    fireEvent.click(screen.getByRole("button", { name: "Add to Send tax letter" }));
-    fireEvent.click(screen.getByRole("button", { name: "Waiting condition" }));
-    fireEvent.change(
-      screen.getByRole("textbox", { name: "What are you waiting for?" }),
-      { target: { value: "the letter comes back" } },
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    });
-    await waitFor(() =>
-      expect(screen.getByText("the letter comes back")).toBeInTheDocument(),
-    );
-  });
-
-  it("adds an After relationship through a searchable Project-only picker", async () => {
-    setApi([
-      project("1", "Move house"),
-      project("2", "Sell old house", "in-play", "🏠"),
+    expect(await screen.findByRole("button", { name: "Project status: Waiting · the letter comes back" })).toBeInTheDocument();
+    const rows = screen.getAllByRole("button", { name: /^Edit "/ }).map((row) => row.getAttribute("aria-label"));
+    expect(rows).toEqual([
+      'Edit "Pay the bill", blocked, Waiting: the letter comes back',
+      'Edit "File the receipt", blocked, After Pay the bill',
     ]);
-    renderApp();
-    await openDetail("Move house");
-    fireEvent.click(screen.getByRole("button", { name: "Add to Move house" }));
-    fireEvent.click(screen.getByRole("button", { name: "After project" }));
-    expect(screen.queryByLabelText("Condition kind")).toBeNull();
-    expect(screen.queryByLabelText("Target status")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Filter After projects"), {
-      target: { value: "Sell" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Sell old house/ }));
-    });
+    expect(screen.getByText("Also holds 🛡️ Send Debeka the letter")).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument(),
-    );
-    expect(screen.getByText("Sell old house")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resolve condition: the letter comes back" }));
+    expect(await screen.findByRole("button", { name: "Project status: Active · 1 to do" })).toBeInTheDocument();
+    expect(defaultToastController.getSnapshot()[0]).toMatchObject({
+      message: "Resolved: the letter comes back",
+      description: "2 tasks are back on Home",
+    });
+  });
+
+  it("chains new tasks with Then, each waiting for the one before", async () => {
+    setApi([project("1", "Fix cracks")], [task("first", "Get an estimation", "1")]);
+    renderApp(["/projects/1"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to Fix cracks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Task" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Then: each new task waits for the one before" }));
+    expect(screen.getByText("Then · after “Get an estimation”")).toBeInTheDocument();
+    for (const text of ["Decide when", "Book the painter", "Paint"]) {
+      fireEvent.change(screen.getByRole("textbox", { name: "Add a task" }), { target: { value: text } });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
+      expect(await within(screen.getByRole("list", { name: "Added" })).findByText((content) => content.endsWith(text))).toBeInTheDocument();
+    }
+    const byText = (text: string) => [...h.replica!.tasks.collection.values()].find((t) => t.text === text)!;
+    expect(byText("Decide when").blockers).toEqual([{ kind: "task", taskId: "first" }]);
+    expect(byText("Paint").blockers).toEqual([{ kind: "task", taskId: byText("Book the painter").id }]);
+  });
+
+  it("adds a blocker from the task editor with After the task above, and removes it", async () => {
+    setApi([project("1", "Divorce")], [
+      { ...task("a", "Find the decree", "1"), sortKey: "a0" },
+      { ...task("b", "Send the documents", "1"), sortKey: "a1" },
+    ]);
+    renderApp(["/projects/1"]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Edit "Send the documents"/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Waits for" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /After the task above/ })); });
+    await waitFor(() => expect(h.replica!.tasks.collection.get("b")?.blockers).toEqual([{ kind: "task", taskId: "a" }]));
+    expect(screen.getByRole("button", { name: /Would make a loop|Already added/, hidden: true })).toBeDefined();
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Remove After Find the decree" })); });
+    await waitFor(() => expect(h.replica!.tasks.collection.get("b")?.blockers).toEqual([]));
+    expect(defaultToastController.getSnapshot()[0]?.message).toBe("On Home now");
   });
 
   it("changes the project icon from the detail screen picker", async () => {
@@ -682,26 +588,6 @@ describe("ProjectsPage", () => {
       expect(screen.queryByText("Run a 5K")).not.toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-  });
-
-  it("warns when deleting an After target may move another Project", async () => {
-    setApi(
-      [project("1", "Sell old house"), project("2", "Move house")],
-      [],
-      [dependencyCondition("dependency", "2", "1")],
-    );
-    renderApp();
-    await openDetail("Sell old house");
-    fireEvent.click(screen.getByRole("button", { name: "Project actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete project" }));
-
-    expect(
-      screen.getByText(/“Move house” is after it and may move to another section/),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("textbox", { name: "Project title" })).toHaveValue(
-      "Sell old house",
-    );
   });
 
   it("redirects to the list when the project id is unknown", async () => {

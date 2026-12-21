@@ -2,16 +2,16 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMergeableStore } from "tinybase";
 
 import type { Project } from "../projects/types";
-import type { Task } from "../taskdo/types";
-import type { ProjectAttention } from "../taskdo/types";
+import type { Task, WaitingCondition } from "../taskdo/types";
 import type { TaskdoReplicaClientState } from "./account-replica-owner";
 import { createTaskdoReplica, type TaskdoReplica } from "./replica";
+import { blockersCellValue } from "./task-blockers-cell";
 import { parentCellValue } from "./task-parent-cell";
 
 export type InMemoryTodoSeed = {
   tasks?: Task[];
   projects?: Project[];
-  waits?: ProjectAttention[];
+  conditions?: WaitingCondition[];
 };
 
 export function createInMemoryTaskdoReplica(seed: InMemoryTodoSeed = {}): TaskdoReplica {
@@ -33,14 +33,12 @@ export function createInMemoryTaskdoReplica(seed: InMemoryTodoSeed = {}): Taskdo
     ...(task.recurrence ? { recurrence: JSON.stringify(task.recurrence) } : {}),
     ...(task.recurrenceDate ? { recurrenceDate: task.recurrenceDate } : {}),
     ...(task.sortKey ? { sortKey: task.sortKey } : {}),
+    ...(task.blockers?.length ? { blockers: blockersCellValue(task.blockers)! } : {}),
   });
-  for (const condition of seed.waits ?? []) store.setRow("conditions", condition.id, {
-    projectId: condition.projectId,
-    kind: condition.kind,
+  for (const condition of seed.conditions ?? []) store.setRow("conditions", condition.id, {
+    kind: "free-text",
+    text: condition.text,
     createdAt: condition.createdAt,
-    ...(condition.kind === "free-text"
-      ? { text: condition.text }
-      : { refId: condition.refId, targetStatus: "done" }),
     ...(condition.resolvedAt ? { resolvedAt: condition.resolvedAt } : {}),
   });
   return createTaskdoReplica({

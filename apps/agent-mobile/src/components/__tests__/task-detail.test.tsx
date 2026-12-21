@@ -12,7 +12,7 @@ import { useTaskDetail } from '../task-detail';
 function Editor({ replica }: { replica: TaskdoReplica }) {
   const { data: tasks = [] } = useLiveQuery((q) => q.from({ t: replica.tasks.collection }));
   const [error, setError] = useState<string | null>(null);
-  const detail = useTaskDetail({ replica, projects: [], openTasks: tasks, conditions: [], onAddWaiting: () => {}, onError: setError, waitForPersist: true });
+  const detail = useTaskDetail({ replica, projects: [], openTasks: tasks, conditions: [], onError: setError, waitForPersist: true });
   return <>
     <Pressable accessibilityLabel="Open editor" onPress={() => detail.open(tasks[0])}><Text>Open editor</Text></Pressable>
     {error ? <Text>{error}</Text> : null}

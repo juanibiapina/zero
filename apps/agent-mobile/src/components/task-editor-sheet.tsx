@@ -174,7 +174,7 @@ export function TaskEditorSheet({
   open, onClose, dismissLabel, draft, onChangeDraft, onSubmit,
   placeholder = 'Task', autoFocus = false, inline = false, inputRef, inputAccessibilityLabel,
   leading, modeSelector, context, editorContent, secondaryContent, trailing, inputEditable = true,
-  scheduleAction, projectAction, recordingAction, overlay, highlights = [], onDismissHighlight,
+  scheduleAction, projectAction, blockerAction, recordingAction, note, overlay, highlights = [], onDismissHighlight,
   onOpen, onKeyboardWillHide, collapsedFabLabel, holdPosition = false,
 }: {
   open: boolean;
@@ -197,7 +197,11 @@ export function TaskEditorSheet({
   trailing?: ReactNode;
   scheduleAction?: EditorAction;
   projectAction?: EditorAction;
+  // What the Task waits for: "Waits for…", or its first open blocker.
+  blockerAction?: EditorAction;
   recordingAction?: EditorAction;
+  // A line under the rows, e.g. why the Task is off Home.
+  note?: string | null;
   overlay?: ReactNode;
   highlights?: TextRange[];
   onDismissHighlight?: (range: TextRange) => void;
@@ -345,27 +349,31 @@ export function TaskEditorSheet({
         </View>
       )}
       {secondaryContent}
-      {scheduleAction || projectAction || recordingAction ? (
+      {scheduleAction || projectAction || blockerAction || recordingAction ? (
         <View className="border-t border-divider">
-          {scheduleAction ? (
-            <EditorActionRow {...scheduleAction}
-              trailingAction={highlights[0] && onDismissHighlight ? {
+          {[
+            scheduleAction ? {
+              ...scheduleAction,
+              trailingAction: highlights[0] && onDismissHighlight ? {
                 icon: <Text className="text-[20px]">×</Text>,
                 accessibilityLabel: 'Keep schedule words in task title',
                 onPress: () => onDismissHighlight(highlights[0]),
                 testID: inline ? 'quick-add-unrecognize-schedule' : undefined,
-              } : scheduleAction.trailingAction}
-            />
-          ) : null}
-          {scheduleAction && projectAction ? (
-            <View className="h-px bg-divider" />
-          ) : null}
-          {projectAction ? <EditorActionRow {...projectAction} /> : null}
-          {recordingAction && (scheduleAction || projectAction) ? (
-            <View className="h-px bg-divider" />
-          ) : null}
-          {recordingAction ? <EditorActionRow {...recordingAction} /> : null}
+              } : scheduleAction.trailingAction,
+            } : null,
+            projectAction,
+            blockerAction,
+            recordingAction,
+          ].filter((action): action is EditorAction => action != null).map((action, index) => (
+            <View key={action.testID ?? action.accessibilityLabel ?? action.label}>
+              {index > 0 ? <View className="h-px bg-divider" /> : null}
+              <EditorActionRow {...action} />
+            </View>
+          ))}
         </View>
+      ) : null}
+      {note ? (
+        <Text variant="caption" className="px-screen-x pb-2">{note}</Text>
       ) : null}
       </SheetScrollView>
     </View>

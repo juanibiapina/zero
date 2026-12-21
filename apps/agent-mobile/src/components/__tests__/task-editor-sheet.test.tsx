@@ -199,29 +199,17 @@ describe('TaskEditorSheet', () => {
     expect(view.getByDisplayValue('Stand up every day')).toBeTruthy();
   });
 
-  it('offers four accessible Project modes with one selected mode', async () => {
+  it('offers accessible Project modes with one selected mode', async () => {
     const change = jest.fn();
-    const modes = ['task', 'waiting', 'after', 'project'] as const;
     const view = await render(
       <TaskEditorSheet {...base} modeSelector={
-        <AddModeSelector mode="waiting" modes={[...modes]} onModeChange={change} />
+        <AddModeSelector mode="task" modes={['task', 'project']} onModeChange={change} />
       } />,
     );
 
-    for (const label of [
-      'Add a task',
-      'Add a waiting condition',
-      'Add an After project',
-      'Add a project',
-    ]) {
-      expect(view.getByLabelText(label)).toBeTruthy();
-    }
-    expect(
-      view.getByLabelText('Add a waiting condition').props.accessibilityState
-        .selected,
-    ).toBe(true);
-    await fireEvent.press(view.getByLabelText('Add an After project'));
-    expect(change).toHaveBeenCalledWith('after');
+    expect(view.getByLabelText('Add a task').props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(view.getByLabelText('Add a project'));
+    expect(change).toHaveBeenCalledWith('project');
     expect(view.queryByLabelText('No date')).toBeNull();
     expect(view.queryByLabelText('No project')).toBeNull();
   });

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { MedicineModel } from "../medicines/model";
 import { projectDisplayStatus } from "../projects/derive";
+import { blockerIndex, conditionHolds, isBlocked } from "../tasks/blockers";
 import {
   PromptModel, isPromptHandled, promptChangedAfterHandling, promptStatus, type Prompt, type PromptResult,
 } from "../prompts/model";
@@ -70,6 +71,16 @@ const RecordingRef = Id.describe("id of the Recording the Task came from, from r
 const ProjectParent = z.object({ kind: z.literal("project"), projectId: Id });
 const ParentInput = z.discriminatedUnion("kind", [ProjectParent])
   .describe("A Task's parent. Agents can set only a Project parent.");
+const BlockerInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("task"), taskId: Id }),
+  z.object({ kind: z.literal("project"), projectId: Id }),
+  z.object({ kind: z.literal("waiting"), conditionId: Id.describe("id of a Waiting condition, from conditions_list") }),
+]).describe("What a Task waits for: another Task, a Project, or a Waiting condition");
+const BLOCKERS =
+  "A Task's blockers say what it waits for: { kind: task, taskId } (open until that Task is completed or its Project is done), " +
+  "{ kind: project, projectId } (open until that Project is done), or { kind: waiting, conditionId } (open until the user resolves the " +
+  "Waiting condition). A Task is blocked while any blocker is open; a blocker whose target is gone no longer blocks. Blockers work across " +
+  "Projects and never form a loop.";
 const ParentFilter = z.discriminatedUnion("kind", [
   ProjectParent,
   z.object({ kind: z.literal("medicine"), medicineId: Id }),
@@ -164,11 +175,8 @@ const todo = (ctx: OperationContext) => new TodoModel({ store: ctx.store, now: c
 const medicines = (ctx: OperationContext) => new MedicineModel(ctx.store, ctx.now);
 
 function withAttention(projects: Project[], model: TodoModel) {
-  const projection = model.project();
-  return projects.map((project) => ({
-    ...project,
-    attention: projectDisplayStatus(project, projection.conditions, projection.projects),
-  }));
+  const index = blockerIndex(model.project());
+  return projects.map((project) => ({ ...project, attention: projectDisplayStatus(project, index) }));
 }
 
 export const todoOperations: readonly TodoOperation[] = [
@@ -178,8 +186,9 @@ export const todoOperations: readonly TodoOperation[] = [
     description:
       "List Tasks not completed, in the user's manual order, including Tasks scheduled for a later day. " +
       "A Task is the only to-do item; it is loose or belongs to a Project. " +
-      "showUpDate is the day it reaches Home, or null for no date. Home shows a Task when it has no showUpDate and is loose or in an active " +
-      "Project, or when its showUpDate has arrived and it is loose or in an active, waiting or after Project. Report only Tasks on Home as due or current. " +
+      "showUpDate is the day it reaches Home, or null for no date. Home shows an open Task when its showUpDate has arrived or it has none, " +
+      "it is loose or its Project is in-play, and no blocker is open. A date never brings a blocked Task to Home. " +
+      `${BLOCKERS} blocked is true while a blocker is open. Report only Tasks on Home as due or current. ` +
       "Pass view home to get exactly the Tasks the user sees on Home today. " +
       "Recurring Tasks carry recurrence and recurrenceDate (the current occurrence). " +
       "parent is null for a loose Task, { kind: project, projectId } for a Project Task, or { kind: medicine, medicineId, role } " +
@@ -194,9 +203,14 @@ export const todoOperations: readonly TodoOperation[] = [
     }),
     run: (ctx, input) => {
       const projection = todo(ctx).project({ taskOrder: "manual" });
+      const index = blockerIndex(projection);
       const { parent, view } = input;
-      const tasks = view === "home" ? homeTasks(projection.tasks, projection.projects, projection.conditions, ctx.today) : projection.tasks;
-      return read({ today: ctx.today, tasks: parent ? tasks.filter((task) => hasParent(task, parent)) : tasks });
+      const tasks = view === "home" ? homeTasks(projection, ctx.today) : projection.tasks;
+      return read({
+        today: ctx.today,
+        tasks: (parent ? tasks.filter((task) => hasParent(task, parent)) : tasks)
+          .map((task) => ({ ...task, blocked: isBlocked(task, index) })),
+      });
     },
   }),
   define({
@@ -205,7 +219,8 @@ export const todoOperations: readonly TodoOperation[] = [
     description:
       "Create a Task. Omit id to have one generated; pass your own UUID to make retries safe. " +
       "With a recurrence, the Task first shows up on recurrence.origin. " +
-      "Pass recordingId when the Task comes from a Recording; fails with missing-recording if it does not exist.",
+      "Pass recordingId when the Task comes from a Recording; fails with missing-recording if it does not exist. " +
+      "Pass blockers to create it already waiting; fails with missing-blocker, own-project, or cycle like tasks_add_blocker.",
     kind: "write",
     input: z.object({
       id: Id.optional(),
@@ -214,8 +229,10 @@ export const todoOperations: readonly TodoOperation[] = [
       parent: ParentInput.nullable().optional(),
       recordingId: RecordingRef.nullable().optional(),
       recurrence: RecurrenceInput.nullable().optional(),
+      blockers: z.array(BlockerInput).optional(),
     }),
     run: (ctx, input) => fromModel(todo(ctx).createTask({
+      blockers: input.blockers,
       id: input.id ?? ctx.newId(),
       text: input.text,
       showUpDate: input.showUpDate ?? null,
@@ -229,7 +246,7 @@ export const todoOperations: readonly TodoOperation[] = [
     title: "Update a Task",
     description:
       "Change a Task's text, showUpDate, parent Project, or Recording. Pass null to clear showUpDate, to make the Task loose, " +
-      "or to unlink its Recording.",
+      "or to unlink its Recording. Moving it into a Project fails with cycle when the Task's blockers lead back to that Project.",
     kind: "write",
     input: z.object({
       id: Id,
@@ -279,12 +296,31 @@ export const todoOperations: readonly TodoOperation[] = [
     run: (ctx, input) => fromModel(todo(ctx).setTaskRecurrence(input.id, input.recurrence)),
   }),
   define({
+    name: "tasks_add_blocker",
+    title: "Make a Task wait for something",
+    description:
+      `${BLOCKERS} Adds one blocker to a Task. Adding one it already has changes nothing. Fails with missing-task, missing-blocker ` +
+      "(the target is gone, completed, done, or resolved), self, own-project (a Task cannot wait for its own Project), or cycle. " +
+      "To wait for something that is not a Task or Project, create a Waiting condition with waiting_create first.",
+    kind: "write",
+    input: z.object({ id: Id, blocker: BlockerInput }),
+    run: (ctx, input) => fromModel(todo(ctx).addTaskBlocker(input.id, input.blocker)),
+  }),
+  define({
+    name: "tasks_remove_blocker",
+    title: "Stop a Task waiting for something",
+    description: `${BLOCKERS} Removes one blocker from a Task; removing one it does not have changes nothing. Fails with missing-task.`,
+    kind: "write",
+    input: z.object({ id: Id, blocker: BlockerInput }),
+    run: (ctx, input) => fromModel(todo(ctx).removeTaskBlocker(input.id, input.blocker)),
+  }),
+  define({
     name: "projects_list",
     title: "List Projects",
     description:
-      "List Projects. A Project is an outcome holding Tasks, Waiting conditions, and Afters. state is the user's lifecycle choice " +
-      "(in-play, backlog, done). attention is calculated: waiting (an unresolved Waiting condition), after (follows a Project " +
-      "that is not done), active (in play and neither: its Tasks are on Home), backlog, done. Task dates do not change attention.",
+      "List Projects. A Project is an outcome holding Tasks. state is the user's lifecycle choice (in-play, backlog, done). " +
+      "attention is calculated from its open Tasks: active (in play with at least one Task that is not blocked), waiting (in play and every " +
+      "open Task is blocked), no-next-step (in play with no open Tasks), backlog, done. Task dates do not change attention.",
     kind: "read",
     input: z.object({ includeDone: z.boolean().optional().describe("Also list done Projects") }),
     run: (ctx, input) => {
@@ -328,7 +364,7 @@ export const todoOperations: readonly TodoOperation[] = [
     name: "projects_set_state",
     title: "Set a Project's lifecycle state",
     description:
-      "Move a Project to in-play, backlog, or done. Marking it done settles Afters that wait for it; reopening restores them.",
+      "Move a Project to in-play, backlog, or done. Marking it done releases Tasks that wait for it or for its Tasks; reopening blocks them again.",
     kind: "write",
     input: z.object({ id: Id, state: z.enum(["in-play", "backlog", "done"]) }),
     run: (ctx, input) => fromModel(todo(ctx).setProjectState(input.id, input.state)),
@@ -337,54 +373,49 @@ export const todoOperations: readonly TodoOperation[] = [
     name: "projects_delete",
     title: "Delete a Project",
     description:
-      "Delete a Project permanently, together with all its Tasks, its Waiting conditions, and every After that references it. " +
-      "Returns how many of each were removed. Prefer projects_set_state done for finished work.",
+      "Delete a Project permanently, together with all its Tasks, and return how many Tasks were removed. Tasks elsewhere that waited " +
+      "for it or for its Tasks are released. Waiting conditions belong to no Project and stay. Prefer projects_set_state done for finished work.",
     kind: "destructive",
     input: z.object({ id: Id }),
     run: (ctx, input) => fromModel(todo(ctx).deleteProject(input.id)),
   }),
   define({
     name: "conditions_list",
-    title: "List Waiting conditions and Afters",
+    title: "List Waiting conditions",
     description:
-      "List open Project conditions. kind free-text is a Waiting condition: prose the user reviews and resolves by hand. " +
-      "kind project-status is an After: the Project waits until the Project in refId is done.",
+      "List open Waiting conditions. A Waiting condition is prose the user resolves by hand; it holds the Tasks that list it as a blocker " +
+      "and can hold Tasks in several Projects. taskIds are the open Tasks it holds.",
     kind: "read",
-    input: z.object({ projectId: Id.optional() }),
-    run: (ctx, input) => {
-      const conditions = todo(ctx).project().conditions;
-      return read({ conditions: input.projectId ? conditions.filter((c) => c.projectId === input.projectId) : conditions });
+    input: z.object({}),
+    run: (ctx) => {
+      const index = blockerIndex(todo(ctx).project());
+      return read({
+        conditions: index.data.conditions.map(({ id, text, createdAt }) => ({
+          id, text, createdAt, taskIds: conditionHolds(id, index).map((task) => task.id),
+        })),
+      });
     },
   }),
   define({
     name: "waiting_create",
     title: "Add a Waiting condition",
-    description: "Add a Waiting condition to a Project: what the Project is waiting for, in prose.",
+    description: "Create a Waiting condition: what Tasks wait for, in prose. Attach it to Tasks with tasks_add_blocker.",
     kind: "write",
-    input: z.object({ id: Id.optional(), projectId: Id, text: z.string().trim().min(1) }),
-    run: (ctx, input) => fromModel(todo(ctx).createWaiting(input.id ?? ctx.newId(), input.projectId, input.text)),
+    input: z.object({ id: Id.optional(), text: z.string().trim().min(1) }),
+    run: (ctx, input) => fromModel(todo(ctx).createWaiting(input.id ?? ctx.newId(), input.text)),
   }),
   define({
     name: "waiting_resolve",
     title: "Resolve a Waiting condition",
-    description: "Mark a Waiting condition resolved.",
+    description: "Mark a Waiting condition resolved, which releases the Tasks it held.",
     kind: "write",
     input: z.object({ id: Id }),
     run: (ctx, input) => fromModel(todo(ctx).resolveWaiting(input.id)),
   }),
   define({
-    name: "after_create",
-    title: "Sequence a Project after another",
-    description:
-      "Make projectId wait until afterProjectId is done. Fails with self, duplicate, cycle, missing-source, missing-target, or target-done.",
-    kind: "write",
-    input: z.object({ id: Id.optional(), projectId: Id, afterProjectId: Id }),
-    run: (ctx, input) => fromModel(todo(ctx).createAfter(input.id ?? ctx.newId(), input.projectId, input.afterProjectId)),
-  }),
-  define({
     name: "conditions_delete",
-    title: "Delete a Waiting condition or After",
-    description: "Delete a Waiting condition or After by id.",
+    title: "Delete a Waiting condition",
+    description: "Delete a Waiting condition by id, which releases the Tasks it held.",
     kind: "destructive",
     input: z.object({ id: Id }),
     run: (ctx, input) => fromModel(todo(ctx).deleteCondition(input.id)),
@@ -602,7 +633,7 @@ export const todoOperations: readonly TodoOperation[] = [
     name: "recoveries_list",
     title: "List rows that need repair",
     description:
-      "List synchronized rows the app cannot accept as-is (invalid data, missing or deleted parents, cycles). " +
+      "List synchronized rows the app cannot accept as-is (invalid data, missing or deleted parents). " +
       "They are hidden from the other lists; the user repairs them from Home.",
     kind: "read",
     input: z.object({}),

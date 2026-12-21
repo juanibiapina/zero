@@ -203,11 +203,11 @@ describe("/api/v1 projects", () => {
   });
 
   it("deletes a Project and returns what was removed", async () => {
-    const runOperation = vi.fn<Run>(async () => ok({ tasks: 2, conditions: 1, afters: 0 }));
+    const runOperation = vi.fn<Run>(async () => ok({ tasks: 2 }));
     const response = await buildApp(runOperation)("/api/v1/projects/p1", { method: "DELETE" });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ removed: { tasks: 2, conditions: 1, afters: 0 } });
+    expect(await response.json()).toEqual({ removed: { tasks: 2 } });
     expect(runOperation).toHaveBeenCalledWith("projects_delete", { id: "p1" }, TODAY);
   });
 });

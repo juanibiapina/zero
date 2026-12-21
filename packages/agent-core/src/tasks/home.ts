@@ -1,57 +1,19 @@
-import { projectDisplayStatus } from "../projects/derive";
-import type { Project, ProjectDisplayStatus } from "../projects/types";
+import type { Task } from "../taskdo/types";
+import { blockerIndex, isBlocked, taskInPlay, type BlockerData, type BlockerSource } from "./blockers";
 import { compareByOrder } from "./order";
-import type { ProjectAttention, Task } from "../taskdo/types";
-import { unreachableParent } from "./parent";
 
-type HomeCandidate = Pick<Task, "showUpDate" | "completedAt" | "parent">;
+type HomeCandidate = Pick<Task, "showUpDate" | "completedAt" | "parent" | "blockers">;
 
-function onHome(
-  task: HomeCandidate,
-  statusOf: (projectId: string) => ProjectDisplayStatus | undefined,
-  today: string,
-): boolean {
+// Home shows a Task when it is open, its date has arrived or it has none, it is
+// loose or its Project is in play, and nothing blocks it. A date never overrides a blocker.
+export function showsOnHome(task: HomeCandidate, source: BlockerSource, today: string): boolean {
   if (task.completedAt != null) return false;
   if (task.showUpDate != null && task.showUpDate > today) return false;
-  const parent = task.parent;
-  if (parent == null) return true;
-  switch (parent.kind) {
-    case "project":
-      switch (statusOf(parent.projectId)) {
-        case "active": return true;
-        case "waiting":
-        case "after": return task.showUpDate != null;
-        default: return false;
-      }
-    case "medicine":
-      return true;
-    default:
-      return unreachableParent(parent);
-  }
+  const index = blockerIndex(source);
+  return taskInPlay(task, index) && !isBlocked(task, index);
 }
 
-export function showsOnHome(
-  task: HomeCandidate,
-  projects: readonly Project[],
-  conditions: readonly ProjectAttention[],
-  today: string,
-): boolean {
-  return onHome(task, (projectId) => {
-    const project = projects.find((candidate) => candidate.id === projectId);
-    return project && projectDisplayStatus(project, conditions, projects);
-  }, today);
-}
-
-export function homeTasks(
-  tasks: readonly Task[],
-  projects: readonly Project[],
-  conditions: readonly ProjectAttention[],
-  today: string,
-): Task[] {
-  const status = new Map(
-    projects.map((project) => [project.id, projectDisplayStatus(project, conditions, projects)]),
-  );
-  return tasks
-    .filter((task) => onHome(task, (projectId) => status.get(projectId), today))
-    .sort(compareByOrder);
+export function homeTasks(data: BlockerData, today: string): Task[] {
+  const index = blockerIndex(data);
+  return data.tasks.filter((task) => showsOnHome(task, index, today)).sort(compareByOrder);
 }

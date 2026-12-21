@@ -93,61 +93,113 @@ describe("canonical TinyBase todo model", () => {
     expect(model.completeOccurrence("broken", daily.origin, daily.origin)).toEqual({ ok: false, conflict: "invalid-recurrence" });
   });
 
-  it("creates, edits, transitions, restores, and tombstones Projects with cascades", () => {
+  it("deletes a Project with its Tasks and leaves Waiting conditions", () => {
     const { model } = setup();
-    addProjects(model, "a", "b", "c");
+    addProjects(model, "a");
     model.createTask({ id: "task", text: "task", parent: projectParent("a") });
-    model.createWaiting("wait", "a", "reply");
-    model.createAfter("out", "a", "b");
-    model.createAfter("in", "c", "a");
+    model.createWaiting("wait", "reply");
     expect(model.editProject("a", { title: "A", description: "Outcome" })).toMatchObject({ ok: true, value: { title: "A", description: "Outcome" } });
-    expect(model.deleteProject("a")).toEqual({ ok: true, changed: true, value: { tasks: 1, conditions: 1, afters: 2 } });
-    expect(model.project()).toMatchObject({ tasks: [], conditions: [] });
+    expect(model.deleteProject("a")).toEqual({ ok: true, changed: true, value: { tasks: 1 } });
+    expect(model.project()).toMatchObject({ tasks: [], conditions: [{ id: "wait" }] });
   });
 
-  it("settles and restores Afters with target state and rejects graph conflicts", () => {
-    const { model, setNow } = setup();
-    addProjects(model, "a", "b", "c");
-    expect(model.createAfter("ab", "a", "b")).toHaveProperty("value");
-    expect(model.createAfter("ab2", "a", "b")).toEqual({ ok: false, conflict: "duplicate" });
-    expect(model.createAfter("bc", "b", "c")).toHaveProperty("value");
-    expect(model.createAfter("ca", "c", "a")).toEqual({ ok: false, conflict: "cycle" });
-    setNow("2026-09-26T11:00:00.000Z");
-    model.setProjectState("b", "done");
-    expect(model.project().conditions.map((condition) => condition.id)).toEqual(["bc"]);
-    model.setProjectState("b", "in-play");
-    expect(model.project().conditions).toEqual(expect.arrayContaining([expect.objectContaining({ id: "ab", resolvedAt: null })]));
-  });
-
-  it("classifies every malformed relationship deterministically and repairs only safe issues", () => {
+  it("round-trips blockers and reads an unreadable cell as none", () => {
     const { model, store } = setup();
-    addProjects(model, "a", "b", "done");
-    model.setProjectState("done", "done");
+    model.createWaiting("w", "Reply");
+    model.createTask({ id: "a", text: "A" });
+    model.createTask({ id: "b", text: "B", blockers: [{ kind: "task", taskId: "a" }, { kind: "waiting", conditionId: "w" }] });
+    expect(model.getTask("b")?.blockers).toEqual([{ kind: "task", taskId: "a" }, { kind: "waiting", conditionId: "w" }]);
+    store.setCell("tasks", "b", "blockers", "{broken");
+    expect(model.getTask("b")?.blockers).toEqual([]);
+    store.setCell("tasks", "b", "blockers", JSON.stringify([{ kind: "future", id: "x" }, { kind: "task", taskId: "a" }]));
+    expect(model.getTask("b")?.blockers).toEqual([{ kind: "task", taskId: "a" }]);
+  });
+
+  it("adds and removes blockers idempotently and refuses loops", () => {
+    const { model } = setup();
+    addProjects(model, "p", "q");
+    model.createTask({ id: "a", text: "A", parent: projectParent("p") });
+    model.createTask({ id: "b", text: "B", parent: projectParent("q") });
+    expect(model.addTaskBlocker("b", { kind: "project", projectId: "p" })).toMatchObject({ ok: true, changed: true });
+    expect(model.addTaskBlocker("b", { kind: "project", projectId: "p" })).toMatchObject({ ok: true, changed: false });
+    expect(model.addTaskBlocker("a", { kind: "task", taskId: "b" })).toEqual({ ok: false, conflict: "cycle" });
+    expect(model.addTaskBlocker("a", { kind: "project", projectId: "p" })).toEqual({ ok: false, conflict: "own-project" });
+    expect(model.addTaskBlocker("a", { kind: "waiting", conditionId: "nope" })).toEqual({ ok: false, conflict: "missing-blocker" });
+    expect(model.createTask({ id: "c", text: "C", parent: projectParent("p"), blockers: [{ kind: "task", taskId: "b" }] }))
+      .toEqual({ ok: false, conflict: "cycle" });
+    expect(model.removeTaskBlocker("b", { kind: "project", projectId: "p" })).toMatchObject({ ok: true, changed: true, value: { blockers: [] } });
+    expect(model.removeTaskBlocker("b", { kind: "project", projectId: "p" })).toMatchObject({ ok: true, changed: false });
+  });
+
+  it("refuses moving a Task into a Project its blockers lead back to", () => {
+    const { model } = setup();
+    addProjects(model, "p", "q");
+    model.createTask({ id: "a", text: "A", parent: projectParent("p") });
+    model.createTask({ id: "b", text: "B", blockers: [{ kind: "task", taskId: "a" }] });
+    model.createTask({ id: "c", text: "C", blockers: [{ kind: "project", projectId: "q" }] });
+    // b waiting for a sibling is a chain; c waiting for its new Project is a loop.
+    expect(model.patchTask("b", { parent: projectParent("p") })).toMatchObject({ ok: true });
+    expect(model.patchTask("c", { parent: projectParent("q") })).toEqual({ ok: false, conflict: "cycle" });
+    expect(model.updateTask("c", { parent: projectParent("q") })).toEqual({ ok: false, conflict: "cycle" });
+  });
+
+  it("re-blocks a Task when the completion or resolve that released it is undone", () => {
+    const { model } = setup();
+    model.createWaiting("w", "Reply");
+    model.createTask({ id: "a", text: "A" });
+    model.createTask({ id: "b", text: "B", blockers: [{ kind: "task", taskId: "a" }, { kind: "waiting", conditionId: "w" }] });
+    model.completeTask("a");
+    model.resolveWaiting("w");
+    expect(model.project().conditions).toEqual([]);
+    model.reopenTask("a");
+    model.setConditionResolvedAt("w", null);
+    const { tasks, conditions } = model.project();
+    expect(conditions.map((c) => c.id)).toEqual(["w"]);
+    expect(tasks.map((t) => t.id)).toEqual(["a", "b"]);
+  });
+
+  it("waits for a new or existing condition and undoes exactly what it wrote", () => {
+    const { model } = setup();
+    addProjects(model, "p");
+    model.createWaiting("old", "Old reply");
+    model.createTask({ id: "a", text: "A", parent: projectParent("p"), blockers: [{ kind: "waiting", conditionId: "old" }] });
+    model.createTask({ id: "b", text: "B", parent: projectParent("p") });
+
+    const reused = model.waitFor({ conditionId: "old" }, ["a", "b"]);
+    expect(reused).toMatchObject({ ok: true, value: { conditionId: "old", createdCondition: false, blockedTaskIds: ["b"] } });
+    if (reused.ok) model.undoWaitFor(reused.value);
+    expect(model.getTask("a")?.blockers).toEqual([{ kind: "waiting", conditionId: "old" }]);
+    expect(model.getTask("b")?.blockers).toEqual([]);
+
+    const fresh = model.waitFor({ id: "new", text: "Courier delivers" }, [], { id: "next", text: "Next", parent: projectParent("p") });
+    expect(fresh).toMatchObject({ ok: true, value: { conditionId: "new", createdCondition: true, createdTaskId: "next" } });
+    expect(model.getTask("next")?.blockers).toEqual([{ kind: "waiting", conditionId: "new" }]);
+    if (fresh.ok) model.undoWaitFor(fresh.value);
+    expect(model.getTask("next")).toBeNull();
+    expect(model.project().conditions.map((c) => c.id)).toEqual(["old"]);
+    expect(model.waitFor({ conditionId: "gone" }, ["a"])).toEqual({ ok: false, conflict: "missing-blocker" });
+  });
+
+  it("reads legacy Project conditions as standalone and ignores Afters", () => {
+    const { model, store } = setup();
     const rows = {
-      "00-invalid": { projectId: "a", kind: "free-text", text: "" },
-      "01-missing-source": { projectId: "missing", kind: "free-text", text: "x", createdAt: "1" },
-      "02-missing-target": { projectId: "a", kind: "project-status", refId: "missing", targetStatus: "done", createdAt: "2" },
-      "03-target-done": { projectId: "a", kind: "project-status", refId: "done", targetStatus: "done", createdAt: "3" },
-      "04-self": { projectId: "a", kind: "project-status", refId: "a", targetStatus: "done", createdAt: "4" },
-      "05-valid": { projectId: "a", kind: "project-status", refId: "b", targetStatus: "done", createdAt: "5" },
-      "06-duplicate": { projectId: "a", kind: "project-status", refId: "b", targetStatus: "done", createdAt: "6" },
-      "07-cycle": { projectId: "b", kind: "project-status", refId: "a", targetStatus: "done", createdAt: "7" },
+      "00-invalid": { kind: "free-text", text: "" },
+      "01-empty": { kind: "free-text", text: " ", createdAt: "1" },
+      "02-legacy": { projectId: "deleted", kind: "free-text", text: "Reply", createdAt: "2" },
+      "03-after": { projectId: "a", kind: "project-status", refId: "b", targetStatus: "done", createdAt: "3" },
     };
     for (const [id, row] of Object.entries(rows)) store.setRow("conditions", id, row);
-    expect(model.project().conditions.map((condition) => condition.id)).toEqual(["05-valid"]);
-    expect(model.project().issues.filter((issue) => issue.table === "conditions").map((issue) => issue.reason)).toEqual([
-      "invalid-condition", "missing-source", "missing-target", "target-done", "self", "duplicate", "cycle",
+    expect(model.project().conditions).toEqual([{ id: "02-legacy", text: "Reply", resolvedAt: null, createdAt: "2" }]);
+    expect(model.project().issues).toEqual([
+      { table: "conditions", id: "00-invalid", reason: "invalid-condition" },
+      { table: "conditions", id: "01-empty", reason: "invalid-waiting" },
     ]);
-    const issue = model.project().issues.find((candidate) => candidate.table === "conditions" && candidate.id === "06-duplicate")!;
-    expect(model.repair(issue)).toBe(true);
-    expect(model.repair(issue)).toBe(false);
   });
 
   it("keeps raw row representation stable", () => {
     const { model, store } = setup();
     model.createProject({ id: "p", title: "P", description: null });
     model.createTask({ id: "task", text: "Task", recurrence: daily, parent: projectParent("p") });
-    model.createAfter("after", "p", "p2");
     expect(store.getRow("projects", "p")).toEqual({ title: "P", icon: "📁", state: "in-play", createdAt: NOW });
     expect(store.getRow("tasks", "task")).toMatchObject({
       text: "Task", createdAt: NOW, parent: JSON.stringify({ kind: "project", projectId: "p" }), recurrence: JSON.stringify(daily),
@@ -173,16 +225,15 @@ describe("canonical TinyBase todo model", () => {
     });
   });
 
-  it("projects open Tasks, Waiting conditions, and Afters, and every Project", () => {
+  it("projects open Tasks, open Waiting conditions, and every Project", () => {
     const { model } = setup();
     addProjects(model, "a", "b");
     model.createTask({ id: "open", text: "Open" });
     model.createTask({ id: "done", text: "Done" });
     model.completeTask("done");
-    model.createWaiting("open-wait", "a", "Open");
-    model.createWaiting("done-wait", "a", "Done");
+    model.createWaiting("open-wait", "Open");
+    model.createWaiting("done-wait", "Done");
     model.resolveWaiting("done-wait");
-    model.createAfter("after", "a", "b");
     model.setProjectState("b", "done");
     model.setProjectState("a", "done");
 

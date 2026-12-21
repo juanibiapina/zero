@@ -21,6 +21,7 @@ const recurrence: Recurrence = {
 const task = (over: Partial<Task> = {}): Task => ({
   id: TASK_ID,
   text: "buy milk",
+  blockers: [],
   showUpDate: null,
   recurrence: null,
   recurrenceDate: null,

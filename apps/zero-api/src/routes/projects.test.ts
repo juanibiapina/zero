@@ -142,7 +142,7 @@ describe("project routes", () => {
   });
 
   it("delegates deletion and keeps its idempotent 204 contract", async () => {
-    const deleteProject = vi.fn(() => ({ tasks: 2, conditions: 1, afters: 3 }));
+    const deleteProject = vi.fn(() => ({ tasks: 2 }));
     const response = await buildApp({ deleteProject })(`/api/projects/${PROJECT_ID}`, { method: "DELETE" });
     expect(response.status).toBe(204);
     expect(deleteProject).toHaveBeenCalledWith(PROJECT_ID);

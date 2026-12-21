@@ -6,6 +6,12 @@ export type TaskParent =
   | { kind: "project"; projectId: string }
   | { kind: "medicine"; medicineId: string; role: "restock" | null };
 
+// What a Task waits for. A Task is blocked while any of its blockers is open.
+export type TaskBlocker =
+  | { kind: "task"; taskId: string }
+  | { kind: "project"; projectId: string }
+  | { kind: "waiting"; conditionId: string };
+
 export type Task = {
   id: string;
   text: string;
@@ -18,6 +24,8 @@ export type Task = {
   // The Recording this Task came from. A deleted Recording reads as null.
   recordingId: string | null;
   sortKey: string | null;
+  // Stored entries, open or not; empty when the cell is absent.
+  blockers: TaskBlocker[];
 };
 
 export type Project = {
@@ -29,38 +37,12 @@ export type Project = {
   createdAt: string;
 };
 
-type ProjectAttentionBase = {
+export type WaitingCondition = {
   id: string;
-  projectId: string;
+  text: string;
   resolvedAt: string | null;
   createdAt: string;
 };
-
-export type ManualWaitingCondition = ProjectAttentionBase & {
-  kind: "free-text";
-  text: string;
-  refId: null;
-  targetStatus: null;
-};
-
-export type ProjectAfter = ProjectAttentionBase & {
-  kind: "project-status";
-  text: null;
-  refId: string;
-  targetStatus: "done";
-};
-
-export type ProjectAttention = ManualWaitingCondition | ProjectAfter;
-export type WaitingCondition = ProjectAttention;
-
-export type ProjectAfterConflict =
-  | "id-conflict"
-  | "missing-source"
-  | "missing-target"
-  | "target-done"
-  | "self"
-  | "duplicate"
-  | "cycle";
 
 export type TodoIssue =
   | { table: "projects"; id: string; reason: "invalid-project" }
@@ -70,19 +52,4 @@ export type TodoIssue =
       projectId: string | null;
       reason: "invalid-task" | "invalid-recurrence" | "missing-project" | "deleted-project";
     }
-  | {
-      table: "conditions";
-      id: string;
-      projectId: string | null;
-      refId: string | null;
-      reason:
-        | "invalid-condition"
-        | "invalid-waiting"
-        | "invalid-after"
-        | "missing-source"
-        | "missing-target"
-        | "target-done"
-        | "self"
-        | "duplicate"
-        | "cycle";
-    };
+  | { table: "conditions"; id: string; reason: "invalid-condition" | "invalid-waiting" };

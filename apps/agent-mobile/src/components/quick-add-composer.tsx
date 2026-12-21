@@ -3,6 +3,8 @@ import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import {
   projectParent,
+  projectTasks,
+  shorten,
   showsOnHome,
   ADD_MODE_PLACEHOLDER,
   defaultToastController,
@@ -18,6 +20,7 @@ import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 
+import { AFTER_GLYPH } from '@/components/blocker-sheet';
 import { EmojiPickerSheet } from '@/components/emoji-picker-sheet';
 import { ProjectPickerSheet, ScheduleSheet } from '@/components/task-detail';
 import { AddModeSelector, TaskEditorSheet } from '@/components/task-editor-sheet';
@@ -48,9 +51,9 @@ export type QuickAddController = {
   isOpen: boolean;
 };
 
-type Overlay = 'discard' | 'schedule' | 'project' | 'after' | 'icon';
+type Overlay = 'discard' | 'schedule' | 'project' | 'icon';
 
-const PROJECT_MODES: AddMode[] = ['task', 'waiting', 'after', 'project'];
+const PROJECT_MODES: AddMode[] = ['task', 'project'];
 
 function modesFor(surface: QuickAddSurface['kind'], destination: Project | null): AddMode[] {
   if (surface === 'night-routine') return ['step'];
@@ -94,6 +97,7 @@ export function useQuickAdd({
   const projects = useMemo(() => projectRows ?? [], [projectRows]);
   const openTasks = useMemo(() => openTaskRows ?? [], [openTaskRows]);
   const conditions = useMemo(() => conditionRows ?? [], [conditionRows]);
+  const data = useMemo(() => ({ tasks: openTasks, projects, conditions }), [openTasks, projects, conditions]);
 
   const surfaceProject = surface.kind === 'project' ? surface.project : null;
   const [destination, setDestination] = useState<Project | null>(null);
@@ -107,8 +111,6 @@ export function useQuickAdd({
 
   const [taskDraft, setTaskDraft] = useState(() => TaskDraft.create());
   const [drafts, setDrafts] = useState<Record<Exclude<AddMode, 'task'>, string>>({
-    waiting: '',
-    after: '',
     project: '',
     step: '',
     shopping: '',
@@ -116,6 +118,10 @@ export function useQuickAdd({
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<AddMode>(modes[0] ?? 'task');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  // "Then": in a Project, each added Task waits for the one added before it,
+  // or for the Project's last open Task. The drawer stays open and lists them.
+  const [then, setThen] = useState(false);
+  const [added, setAdded] = useState<{ id: string; text: string; chained: boolean }[]>([]);
   const inputRef = useRef<{ focus: () => void }>(null);
   const ignoreNextKeyboardHide = useRef(false);
   const saving = useRef(false);
@@ -135,6 +141,9 @@ export function useQuickAdd({
     enabled: authenticatedFeatures && adding && mode === 'task' && contextProject == null,
   });
   const addProjectId = projectChoice.selection.projectId;
+  const lastAdded = added.at(-1);
+  const thenPrevious = lastAdded
+    ?? (contextProjectId ? (projectTasks(contextProjectId, data).at(-1) ?? null) : null);
   const resetProject = projectChoice.reset;
   const projectIcon = useNewProjectIcon({
     getToken,
@@ -156,8 +165,10 @@ export function useQuickAdd({
   const closeAdd = useCallback(() => {
     ignoreNextKeyboardHide.current = true;
     Keyboard.dismiss();
-    setDrafts({ waiting: '', after: '', project: '', step: '', shopping: '' });
+    setDrafts({ project: '', step: '', shopping: '' });
     setTaskDraft(TaskDraft.create());
+    setThen(false);
+    setAdded([]);
     setAdding(false);
     setOverlay(null);
     setDestination(null);
@@ -196,7 +207,7 @@ export function useQuickAdd({
       setMode(initialMode);
       resetProject(fixedProject(target?.id ?? null));
       setAdding(true);
-      setOverlay(initialMode === 'after' ? 'after' : null);
+      setOverlay(null);
     },
     [surface.kind, surfaceProject, resetProject],
   );
@@ -207,17 +218,12 @@ export function useQuickAdd({
       if (nextMode === 'task' && contextProjectId) {
         resetProject(fixedProject(contextProjectId));
       }
-      if (nextMode === 'after') setOverlay('after');
     },
     [contextProjectId, resetProject],
   );
 
   const onAdd = useCallback(() => {
     if (saving.current) return;
-    if (mode === 'after') {
-      setOverlay('after');
-      return;
-    }
 
     const trimmed = text.trim();
     if (!trimmed) {
@@ -225,12 +231,6 @@ export function useQuickAdd({
       return;
     }
     onError(null);
-
-    if (mode === 'waiting') {
-      if (!contextProject) return;
-      persistThen(replica.waits.addWaiting(contextProject.id, trimmed).when('settled'), closeAdd);
-      return;
-    }
 
     if (mode === 'step') {
       persistThen(replica.nightRoutine.addStep(trimmed), closeAdd);
@@ -276,12 +276,21 @@ export function useQuickAdd({
     const prepared = taskView.commit;
     if (prepared.kind !== 'ready') return;
     defaultToastController.dismiss();
-    const tx = replica.tasks.add(prepared.text, effectiveDate, addProjectId, effectiveRecurrence);
+    const chained = then && contextProjectId != null && addProjectId === contextProjectId;
+    const previous = chained ? thenPrevious : null;
+    const blockers = previous ? [{ kind: 'task' as const, taskId: previous.id }] : [];
+    const tx = replica.tasks.add(prepared.text, effectiveDate, addProjectId, effectiveRecurrence, blockers);
+    const id = String(tx.mutations[0]?.key);
     persistThen(tx.when('settled'), () => {
+      if (chained) {
+        setAdded((current) => [...current, { id, text: prepared.text, chained: blockers.length > 0 }]);
+        setTaskDraft(TaskDraft.create());
+        inputRef.current?.focus();
+        return;
+      }
       const landsOnHome = showsOnHome(
-        { showUpDate: effectiveDate, completedAt: null, parent: addProjectId ? projectParent(addProjectId) : null },
-        projects,
-        conditions,
+        { showUpDate: effectiveDate, completedAt: null, parent: addProjectId ? projectParent(addProjectId) : null, blockers },
+        data,
         today,
       );
       if (addProjectId != null && addProjectId !== contextProjectId && !(surface.kind === 'home' && landsOnHome)) {
@@ -297,7 +306,6 @@ export function useQuickAdd({
     text,
     closeAdd,
     onError,
-    contextProject,
     persistThen,
     replica,
     projectIcon.choice.icon,
@@ -308,7 +316,9 @@ export function useQuickAdd({
     effectiveRecurrence,
     contextProjectId,
     projects,
-    conditions,
+    data,
+    then,
+    thenPrevious,
     today,
     surface.kind,
   ]);
@@ -358,13 +368,10 @@ export function useQuickAdd({
   }, [overlay, adding, hasDraft, closeAdd]);
 
   const taskActionsVisible = mode === 'task';
+  const thenAvailable = mode === 'task' && contextProject != null;
   const selectedProject = projects.find((project) => project.id === addProjectId) ?? null;
   const submitLabel =
-    mode === 'waiting'
-      ? contextProject
-        ? `Add waiting condition to ${contextProject.title}`
-        : 'Add waiting condition'
-      : mode === 'project'
+    mode === 'project'
         ? 'Add project'
         : mode === 'step'
           ? 'Add step'
@@ -384,14 +391,14 @@ export function useQuickAdd({
         onDismissHighlight={(range) => setTaskDraft((current) => current.dismiss(range))}
         onSubmit={onAdd}
         placeholder={ADD_MODE_PLACEHOLDER[mode]}
-        autoFocus={mode !== 'after'}
+        autoFocus
         inline
         onKeyboardWillHide={handleKeyboardWillHide}
         holdPosition={overlay === 'schedule' || overlay === 'project'}
         onOpen={showFab ? () => open() : undefined}
         collapsedFabLabel="Add"
         inputRef={inputRef}
-        inputAccessibilityLabel={mode === 'waiting' ? 'Waiting on' : 'New item text'}
+        inputAccessibilityLabel="New item text"
         leading={
           mode === 'project' ? (
             <Pressable
@@ -412,6 +419,13 @@ export function useQuickAdd({
               chosen={projectIcon.choice.icon}
               onPick={projectIcon.pick}
             />
+          ) : thenAvailable ? (
+            <ThenToggle
+              on={then}
+              previous={thenPrevious?.text ?? null}
+              added={added}
+              onToggle={() => { setThen((current) => !current); inputRef.current?.focus(); }}
+            />
           ) : undefined
         }
         modeSelector={
@@ -423,55 +437,14 @@ export function useQuickAdd({
             />
           ) : undefined
         }
-        context={
-          mode === 'waiting' && contextProject ? (
-            <View className="px-screen-x pt-3">
-              <Text variant="caption" className="font-semibold">
-                Project
-              </Text>
-              <View
-                accessible
-                accessibilityLabel={`Project ${contextProject.title}`}
-                className="min-h-12 flex-row items-center gap-3"
-              >
-                <Text className="w-6 text-center text-[20px]">
-                  {contextProject.icon}
-                </Text>
-                <Text className="min-w-0 flex-1 font-medium">
-                  {contextProject.title}
-                </Text>
-              </View>
-              <Text variant="caption" className="pt-3 font-semibold">
-                Waiting on
-              </Text>
-            </View>
-          ) : undefined
-        }
-        editorContent={
-          mode === 'after' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Choose an After project"
-              onPress={() => setOverlay('after')}
-              className="min-h-16 flex-row items-center gap-3 px-screen-x py-4"
-            >
-              <Text className="flex-1 text-foreground-secondary">
-                Choose a project
-              </Text>
-              <Text className="font-medium text-accent">Choose</Text>
-            </Pressable>
-          ) : undefined
-        }
         trailing={
-          mode !== 'after' ? (
-            <Fab
-              label={submitLabel}
-              testID="quick-add-submit"
-              size="sm"
-              disabled={text.trim().length === 0}
-              onPress={onAdd}
-            />
-          ) : undefined
+          <Fab
+            label={submitLabel}
+            testID="quick-add-submit"
+            size="sm"
+            disabled={text.trim().length === 0}
+            onPress={onAdd}
+          />
         }
         scheduleAction={
           taskActionsVisible
@@ -549,6 +522,7 @@ export function useQuickAdd({
         title="Project"
         open={overlay === 'project'}
         projects={projects}
+        tasks={openTasks}
         conditions={conditions}
         selectedProjectId={addProjectId}
         onPick={(id) => {
@@ -558,25 +532,6 @@ export function useQuickAdd({
         onClose={() => setOverlay(null)}
       />
 
-      <ProjectPickerSheet
-        open={overlay === 'after'}
-        title="After project"
-        projects={projects}
-        conditions={conditions}
-        afterSourceProjectId={contextProjectId}
-        selectedProjectId={null}
-        showNoProject={false}
-        emptyCopy="No available projects"
-        onPick={(afterProjectId) => {
-          if (afterProjectId && contextProject && !saving.current) {
-            onError(null);
-            persistThen(replica.waits.addAfter(contextProject.id, afterProjectId).when('settled'), closeAdd);
-            return;
-          }
-          setOverlay(null);
-        }}
-        onClose={() => setOverlay(null)}
-      />
     </>
   );
 
@@ -617,6 +572,43 @@ function IconStrip({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+function ThenToggle({
+  on,
+  previous,
+  added,
+  onToggle,
+}: {
+  on: boolean;
+  previous: string | null;
+  added: { id: string; text: string; chained: boolean }[];
+  onToggle: () => void;
+}) {
+  return (
+    <View className="gap-1 px-screen-x pb-2">
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel="Then: each new task waits for the one before"
+        accessibilityState={{ checked: on }}
+        onPress={onToggle}
+        testID="quick-add-then"
+        className={on
+          ? 'min-h-12 flex-row items-center gap-2 self-start rounded-xl bg-accent-soft px-3'
+          : 'min-h-12 flex-row items-center gap-2 self-start rounded-xl border border-divider px-3'}
+      >
+        <View className={on ? 'h-[18px] w-[30px] justify-center rounded-full bg-accent px-0.5' : 'h-[18px] w-[30px] justify-center rounded-full bg-foreground-muted px-0.5'}>
+          <View className={on ? 'h-[14px] w-[14px] self-end rounded-full bg-on-accent' : 'h-[14px] w-[14px] rounded-full bg-on-accent'} />
+        </View>
+        <Text className={on ? 'font-medium text-accent' : 'text-foreground-secondary'} numberOfLines={1}>
+          {on && previous ? `Then · after “${shorten(previous, 26)}”` : 'Then'}
+        </Text>
+      </Pressable>
+      {added.map((item) => (
+        <Text key={item.id} variant="caption" numberOfLines={1}>{item.chained ? AFTER_GLYPH : '✓'} {item.text}</Text>
+      ))}
     </View>
   );
 }

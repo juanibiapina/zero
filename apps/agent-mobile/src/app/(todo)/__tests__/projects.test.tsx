@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { type Project, type ProjectAttention } from '@zero/agent-core';
+import { type Project, type Task } from '@zero/agent-core';
 
 import { __resetIconSuggestions } from '@/lib/icon-suggestions';
 import {
@@ -41,15 +41,9 @@ const project = (id: string, title: string, over: Partial<Project> = {}): Projec
   createdAt: '2026-09-01T00:00:00.000Z',
   ...over,
 });
-const waiting = (id: string, projectId: string, createdAt: string): ProjectAttention => ({
-  id,
-  projectId,
-  kind: 'free-text',
-  text: 'External reply',
-  refId: null,
-  targetStatus: null,
-  resolvedAt: null,
-  createdAt,
+const task = (id: string, projectId: string, over: Partial<Task> = {}): Task => ({
+  id, text: id, showUpDate: null, recurrence: null, recurrenceDate: null, createdAt: '2026-09-01T00:00:00.000Z',
+  completedAt: null, parent: { kind: 'project', projectId }, recordingId: null, sortKey: null, blockers: [], ...over,
 });
 
 async function renderScreen(seed: InMemoryTodoSeed = {}, guest = false) {
@@ -83,7 +77,7 @@ describe('ProjectsScreen', () => {
     const screen = await renderScreen({ projects: [project('p', 'Run a 5K', { icon: '🏃' })] });
     await waitFor(() => expect(screen.getByText('Run a 5K')).toBeTruthy());
     expect(screen.getByText('🏃')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Run a 5K'));
+    await fireEvent.press(screen.getByLabelText('Run a 5K, Add the next step'));
     expect(mockPush).toHaveBeenCalledWith('/projects/p');
   });
 
@@ -203,34 +197,41 @@ describe('ProjectsScreen', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('groups projects by state', async () => {
+  it('groups projects by what their tasks can do and captions each', async () => {
     const screen = await renderScreen({
       projects: [
         project('next', 'Run a 5K'),
+        project('held', 'Insurance'),
+        project('empty', 'Christmas dinner'),
         project('later', 'Write a book', { state: 'backlog' }),
+      ],
+      conditions: [{ id: 'w', text: 'Grundbuch entered', resolvedAt: null, createdAt: '2026-09-01T00:00:00.000Z' }],
+      tasks: [
+        task('run', 'next'), task('shoes', 'next', { blockers: [{ kind: 'task', taskId: 'run' }] }),
+        task('send', 'held', { blockers: [{ kind: 'waiting', conditionId: 'w' }] }),
+        task('write', 'later'),
       ],
     });
     await waitFor(() => expect(screen.getByLabelText('Active, 1')).toBeTruthy());
+    expect(screen.getByLabelText('Waiting, 1')).toBeTruthy();
+    expect(screen.getByLabelText('No next step, 1')).toBeTruthy();
     expect(screen.getByLabelText('Backlog, 1')).toBeTruthy();
+    expect(screen.getByLabelText('Run a 5K, 1 to do · 1 blocked')).toBeTruthy();
+    expect(screen.getByLabelText('Insurance, Waiting: Grundbuch entered')).toBeTruthy();
+    expect(screen.getByLabelText('Christmas dinner, Add the next step')).toBeTruthy();
   });
 
-  it('starts After and Backlog folded and remembers a fold across restarts', async () => {
+  it('starts Backlog folded and remembers a fold across restarts', async () => {
     const seed: InMemoryTodoSeed = {
       projects: [
         project('next', 'Run a 5K'),
-        project('after', 'Paint the nursery'),
         project('later', 'Write a book', { state: 'backlog' }),
       ],
-      waits: [{
-        id: 'after-link', projectId: 'after', kind: 'project-status', text: null,
-        refId: 'next', targetStatus: 'done', createdAt: '2026-09-01T00:00:00.000Z', resolvedAt: null,
-      }],
     };
     const expanded = (screen: Awaited<ReturnType<typeof renderScreen>>, label: string) =>
       screen.getByLabelText(label).props.accessibilityState.expanded;
     const first = await renderScreen(seed);
     await waitFor(() => expect(first.getByLabelText('Backlog, 1')).toBeTruthy());
-    expect(expanded(first, 'After, 1')).toBe(false);
     expect(expanded(first, 'Backlog, 1')).toBe(false);
     expect(first.queryByText('Write a book')).toBeNull();
     await fireEvent.press(first.getByLabelText('Backlog, 1'));
@@ -240,19 +241,5 @@ describe('ProjectsScreen', () => {
     const second = await renderScreen(seed);
     await waitFor(() => expect(expanded(second, 'Backlog, 1')).toBe(true));
     expect(second.getByText('Write a book')).toBeTruthy();
-    expect(expanded(second, 'After, 1')).toBe(false);
-  });
-
-  it('orders waiting projects by the oldest unresolved condition', async () => {
-    const screen = await renderScreen({
-      projects: [project('new', 'Newer wait'), project('old', 'Older wait')],
-      waits: [
-        waiting('new-wait', 'new', '2026-09-20T00:00:00.000Z'),
-        waiting('old-wait', 'old', '2026-09-10T00:00:00.000Z'),
-      ],
-    });
-    await waitFor(() => expect(screen.getByText('Older wait')).toBeTruthy());
-    const labels = screen.getAllByLabelText(/wait$/).map((node) => node.props.accessibilityLabel);
-    expect(labels).toEqual(['Older wait', 'Newer wait']);
   });
 });

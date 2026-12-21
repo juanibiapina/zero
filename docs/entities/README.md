@@ -8,8 +8,8 @@ behaves when it meets every other piece.
 Game design thinking, not foreign keys. Water next to lava makes obsidian.
 Redstone next to a piston pushes it. Those rules make the game, and nobody
 derives them from a schema. In the same way, an open Waiting condition keeps
-a Project's undated Tasks off Home, and completing a Project releases the
-Projects that wait for it. Each rule is a decision someone made on purpose.
+the Tasks that wait for it off Home, and completing a Task releases the Tasks
+that wait for it. Each rule is a decision someone made on purpose.
 
 So we prefer specific blocks with specific behavior over generic ones. A typed
 Preference that flags a movie without original audio beats a generic Note that
@@ -37,10 +37,8 @@ lives in the code and in [`storage.md`](../storage.md) and [`mcp.md`](../mcp.md)
 - [Task](task.md): one line of work.
 - [Project](project.md): an outcome that groups work and shows how much
   attention it needs.
-- [Waiting condition](waiting-condition.md): something a Project waits for that
-  a person must check.
-- [After](project-after.md): a Project that needs no attention until another
-  Project is Done.
+- [Waiting condition](waiting-condition.md): something Tasks wait for that a
+  person must check.
 - [Medicine](medicine.md): a daily routine of doses, with its Doses, or a
   medicine taken as needed, with its Intakes.
 - [Night routine](night-routine.md): the built-in checklist before bed, one
@@ -53,17 +51,16 @@ lives in the code and in [`storage.md`](../storage.md) and [`mcp.md`](../mcp.md)
 
 Read a row as "this block, when it meets that one".
 
-| | Task | Project | Waiting | After | Medicine | Night routine | Recording | Shopping item | Prompt |
-|---|---|---|---|---|---|---|---|---|---|
-| **Task** | Shares one manual order | Belongs to at most one | Completing a Project Task offers to add what the Project now waits for | None | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
-| **Project** | Deleting it deletes its Tasks | After another Project, through After | Owns any number. One open condition makes it Waiting | Completing it releases the Projects that wait for it. Undo restores them | None | None | None | None | None |
-| **Waiting** | Keeps its Project's undated Tasks off Home | Makes one Project Waiting and goes when it goes | Each resolves on its own | Outranks After | None | None | None | None | None |
-| **After** | Keeps its Project's undated Tasks off Home | Makes one Project After until another is Done. No cycles | Ranks below Waiting | Several on one Project must all resolve | None | None | None | None | None |
-| **Medicine** | A low supply adds one restock Task. Deleting it leaves its Tasks loose | None | None | None | Each Medicine has its own Doses, or its own Intakes when taken as needed | None | None | None | None |
-| **Night routine** | None | None | None | None | None | One per user. Each night is a copy of the one before | None | None | None |
-| **Recording** | Lists the open Tasks that refer to it. Deleting it keeps them without the link | None | None | None | None | None | Each stands alone. Only its transcript is added after saving | None | None |
-| **Shopping item** | None | None | None | None | None | None | None | Shares one manual order | None |
-| **Prompt** | None | None | None | None | None | None | None | None | Each stands alone. Only opening and answering it change it |
+| | Task | Project | Waiting | Medicine | Night routine | Recording | Shopping item | Prompt |
+|---|---|---|---|---|---|---|---|---|
+| **Task** | Shares one manual order. Can wait for another, in any Project, never in a loop | Belongs to at most one. Can wait for one until it is Done | Can wait for any number. Completing a Project Task offers to add what the Project now waits for | A restock Task belongs to it, shows 💊, and asks how many pills you got when completed | None | Refers to at most one, and opens it from the editor | None | None |
+| **Project** | Deleting it deletes its Tasks. Active, Waiting, or No next step follows from whether its open Tasks are blocked. Done releases the Tasks that wait for it | None | Its "Waiting on" lists the conditions that hold its Tasks. Deleting it leaves them | None | None | None | None | None |
+| **Waiting** | Keeps the Tasks that wait for it off Home until it is resolved | Names the reason a Waiting Project waits | Each resolves on its own | None | None | None | None | None |
+| **Medicine** | A low supply adds one restock Task. Deleting it leaves its Tasks loose | None | None | Each Medicine has its own Doses, or its own Intakes when taken as needed | None | None | None | None |
+| **Night routine** | None | None | None | None | One per user. Each night is a copy of the one before | None | None | None |
+| **Recording** | Lists the open Tasks that refer to it. Deleting it keeps them without the link | None | None | None | None | Each stands alone. Only its transcript is added after saving | None | None |
+| **Shopping item** | None | None | None | None | None | None | Shares one manual order | None |
+| **Prompt** | None | None | None | None | None | None | None | Each stands alone. Only opening and answering it change it |
 
 Medicine stands apart from Projects on purpose. It never changes how much
 attention a Project needs; only its restock Tasks reach Home. The Night routine
@@ -74,10 +71,9 @@ Places and agents:
 
 | | Home | Upcoming | Projects | Medicines | Agents |
 |---|---|---|---|---|---|
-| **Task** | Tasks with an arrived date, and undated Tasks unless their Project is Waiting or After. Never from a Backlog or Done Project | Tasks with a future date | Inside its Project | | List, add, edit, complete, reopen, set repeats, link to a Recording |
+| **Task** | Open Tasks with an arrived date or none, loose or in an in-play Project, that nothing blocks | Tasks with a future date, blocked ones dimmed | Inside its Project, blocked ones dimmed in order | | List, add, edit, complete, reopen, set repeats, add and remove blockers, link to a Recording |
 | **Project** | | | Grouped by attention, each with its own workspace | | List, add, edit, change state, delete |
-| **Waiting** | | | In its Project | | List, add, resolve, delete |
-| **After** | | | In its Project, and as its own Projects section | | List, add, delete |
+| **Waiting** | | | In each Project whose Tasks it holds, and in the Waiting list | | List, add, resolve, delete |
 | **Medicine** | Its restock Tasks, as loose Tasks | | | Its own list and detail | List only |
 | **Night routine** | A 🌙 button from its opening time | | | | None |
 | **Recording** | A mic button that starts one | | | | List and read transcripts with their Tasks |
@@ -91,6 +87,13 @@ later into a typed Task. The split proved premature, because the user worked in
 one list. Task absorbed Capture's role as the entry point, together with its
 optional date and manual order. The reasoning is in
 [`todo-single-list-overview.md`](https://github.com/juanibiapina/zero/blob/574911e0df656ba5923198819c9ec5d061f623c6/docs/plans/todo-single-list-overview.md).
+
+After made a whole Project wait until another Project was Done, and Waiting
+conditions belonged to one Project. Both blocked a Project, but Projects mix
+Tasks you can do with Tasks you cannot, so a Project-level hold either hid
+doable work or left blocked Tasks on Home. Blockers on Tasks replaced both: a
+Task waits for another Task, a Project, or a condition, and a Project's status
+follows from its Tasks. A Project that waits as a whole goes to the Backlog.
 
 ## Candidate blocks
 
@@ -131,4 +134,3 @@ at one to teach the game.
   interactions? For a Task's parent, yes: every Task rule switches on the
   parent kind, so a new kind does not compile until each rule handles it.
 - Do we list the interactions a block allows, or the ones it forbids?
-- Are Waiting and After blocks, or connectors between Projects?

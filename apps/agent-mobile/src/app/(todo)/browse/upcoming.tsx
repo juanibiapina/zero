@@ -4,7 +4,9 @@ import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import {
   dayLabel,
+  taskBlockedCaption,
   taskIcon,
+  type BlockerData,
   upcomingSections,
   type Task,
   type TaskdoReplica,
@@ -30,29 +32,33 @@ import { useColor } from '@/lib/theme';
 function UpcomingRow({
   item,
   icon,
+  blockedCaption,
   onComplete,
   onOpen,
 }: {
   item: Task;
   // The task's project icon, or null for a loose task (shows no glyph).
   icon: string | null;
+  // Why a blocked Task stays off Home on its day, or null when nothing blocks it.
+  blockedCaption: string | null;
   onComplete: (item: Task) => void;
   onOpen: (item: Task) => void;
 }) {
   return (
     <ListRow
       leading={
-        <CheckCircle label={`Complete "${item.text}"`} onPress={() => onComplete(item)} />
+        <CheckCircle label={`Complete "${item.text}"`} onPress={() => onComplete(item)} dashed={blockedCaption != null} />
       }
       onPress={() => onOpen(item)}
-      accessibilityLabel={[`Edit "${item.text}"`, taskRecurrenceLabel(item)].filter(Boolean).join(', ')}
+      accessibilityLabel={[`Edit "${item.text}"`, taskRecurrenceLabel(item), blockedCaption].filter(Boolean).join(', ')}
     >
       <View className="gap-0.5">
         <View className="flex-row items-center gap-3">
           {icon != null ? <Text className="text-[16px]">{icon}</Text> : null}
-          <Text className="flex-1">{item.text}</Text>
+          <Text className={blockedCaption ? 'flex-1 text-foreground-secondary' : 'flex-1'}>{item.text}</Text>
         </View>
         <TaskRecurrence task={item} />
+        {blockedCaption ? <Text variant="caption" numberOfLines={1}>{blockedCaption}</Text> : null}
       </View>
     </ListRow>
   );
@@ -110,7 +116,6 @@ function Upcoming({ replica }: { replica: TaskdoReplica }) {
     projects: projects ?? [],
     openTasks: tasks ?? [],
     conditions: conditions ?? [],
-    onAddWaiting: (project) => add.open('waiting', project),
     onError: setWriteError,
   });
 
@@ -122,16 +127,21 @@ function Upcoming({ replica }: { replica: TaskdoReplica }) {
   const accent = useColor('--color-accent');
   const { refreshing, onRefresh } = usePullRefresh(replica.refresh);
 
+  const data = useMemo<BlockerData>(
+    () => ({ tasks: tasks ?? [], projects: projects ?? [], conditions: conditions ?? [] }),
+    [tasks, projects, conditions],
+  );
   const renderItem = useCallback(
     ({ item }: { item: Task }) => (
       <UpcomingRow
         item={item}
         icon={taskIcon(item, projects ?? [])}
+        blockedCaption={taskBlockedCaption(item, data)}
         onComplete={detail.complete}
         onOpen={detail.open}
       />
     ),
-    [detail.complete, detail.open, projects],
+    [detail.complete, detail.open, projects, data],
   );
 
   return (

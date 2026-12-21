@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLiveQuery } from "@tanstack/react-db";
+import { isNull } from "@tanstack/db";
+import { AFTER_GLYPH, WAITING_GLYPH } from "@/components/blocker-sheet";
 import { TodoComposer } from "@/components/todo-composer";
 import {
   LOADING_TEXT_DELAY_MS,
@@ -9,6 +11,7 @@ import {
   PROJECT_DISPLAY_STATUS_LABELS,
   projectStatusContext,
   type Project,
+  type ProjectStatusContext,
   type ProjectDisplayStatus,
   type TaskdoReplica,
 } from "@zero/agent-core";
@@ -45,29 +48,31 @@ function ProjectsPanel() {
 }
 
 function ProjectsReady({ replica }: { replica: TaskdoReplica }) {
-  const { projects: api, waits: waitsApi } = replica;
+  const { projects: api, tasks: tasksApi, waits: waitsApi } = replica;
   const navigate = useNavigate();
   const { data: projects, isLoading } = useLiveQuery((q) =>
     q.from({ p: api.collection }).orderBy(({ p }) => p.createdAt, "asc"),
   );
-  // Open waiting conditions make a project display as waiting.
+  // A Project's status comes from whether its open Tasks are blocked.
   const { data: conditions } = useLiveQuery((q) =>
     q.from({ w: waitsApi.collection }),
+  );
+  const { data: openTasks } = useLiveQuery((q) =>
+    q.from({ t: tasksApi.collection }).where(({ t }) => isNull(t.completedAt)),
   );
 
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
 
   const list = useMemo(() => projects ?? [], [projects]);
-  const conds = useMemo(() => conditions ?? [], [conditions]);
+  const data = useMemo(
+    () => ({ projects: list, tasks: openTasks ?? [], conditions: conditions ?? [] }),
+    [list, openTasks, conditions],
+  );
   const sections = useMemo(
-    () =>
-      projectStatusSections({ projects: list, conditions: conds, collapseOverride }),
-    [list, conds, collapseOverride],
+    () => projectStatusSections({ ...data, collapseOverride }),
+    [data, collapseOverride],
   );
-  const labelOf = useCallback(
-    (p: Project) => projectStatusContext(p, conds, list)?.rowLabel ?? null,
-    [conds, list],
-  );
+  const contextOf = useCallback((p: Project) => projectStatusContext(p, data), [data]);
   const view = listView({ count: sections.length, isLoading });
   const showLoadingText = useDelayed(view === "loading", LOADING_TEXT_DELAY_MS);
 
@@ -96,7 +101,7 @@ function ProjectsReady({ replica }: { replica: TaskdoReplica }) {
               projects={section.projects}
               collapsed={section.collapsed}
               onToggle={() => setCollapseOverride((prev) => ({ ...prev, [section.status]: !section.collapsed }))}
-              labelOf={labelOf}
+              contextOf={contextOf}
               onOpen={(p) => void navigate(`/projects/${p.id}`)}
             />
           ))}
@@ -113,14 +118,14 @@ function ProjectSectionView({
   projects,
   collapsed,
   onToggle,
-  labelOf,
+  contextOf,
   onOpen,
 }: {
   status: ProjectDisplayStatus;
   projects: Project[];
   collapsed: boolean;
   onToggle: () => void;
-  labelOf: (p: Project) => string | null;
+  contextOf: (p: Project) => ProjectStatusContext;
   onOpen: (p: Project) => void;
 }) {
   return (
@@ -149,29 +154,26 @@ function ProjectSectionView({
       {!collapsed && (
         <ul className="space-y-3">
           {projects.map((item) => {
-            const waited = labelOf(item);
+            const context = contextOf(item);
+            const glyph = context.reasonKind === "waiting" ? WAITING_GLYPH : context.reasonKind === "after" ? AFTER_GLYPH : null;
             return (
               <li key={item.id}>
-                <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-4">
+                <button
+                  type="button"
+                  onClick={() => onOpen(item)}
+                  aria-label={`${item.title}, ${context.status === "waiting" ? "Waiting: " : ""}${context.rowLabel}`}
+                  className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-4 text-left hover:bg-muted/40"
+                >
                   <span className="shrink-0 text-xl" aria-hidden>
                     {item.icon}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(item)}
-                    className="flex-1 truncate text-left text-base"
-                  >
-                    {item.title}
-                  </button>
-                  {waited && (
-                    <span
-                      className="max-w-56 shrink-0 truncate text-sm text-muted-foreground"
-                      aria-label={`${PROJECT_DISPLAY_STATUS_LABELS[status]} ${waited}`}
-                    >
-                      {waited}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base">{item.title}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {glyph ? `${glyph} ` : ""}{context.rowLabel}
                     </span>
-                  )}
-                </div>
+                  </span>
+                </button>
               </li>
             );
           })}

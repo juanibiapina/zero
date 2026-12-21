@@ -37,6 +37,7 @@ const task = (
   parent: projectParent(projectId),
   recordingId: null,
   sortKey: null,
+  blockers: [],
 });
 const project = (id: string): Project => ({
   id,
@@ -68,26 +69,20 @@ describe('UpcomingScreen', () => {
     defaultToastController.dismiss();
   });
 
-  it('keeps the Waiting draft open when the add is rejected', async () => {
+  it('captions future work that waits, after Waiting… from a completion', async () => {
     const screen = await renderScreen({
       projects: [project('p')],
-      tasks: [task('t', 'order the gown', '2099-01-01', 'p')],
+      tasks: [task('t', 'order the gown', '2099-01-01', 'p'), task('n', 'collect the gown', '2099-01-02', 'p')],
     });
     await waitFor(() => expect(screen.getByText('order the gown')).toBeTruthy());
     await fireEvent.press(screen.getByLabelText('Complete "order the gown"'));
     const toast = defaultToastController.getSnapshot()[0];
     await act(async () => toast?.secondaryAction?.onPress());
-    const input = await waitFor(() => screen.getByLabelText('Waiting on'));
-    await fireEvent.changeText(input, 'the tailor calls');
-    await act(async () => {
-      await screen.data.replica!.projects.remove('p').when('settled');
-    });
+    await fireEvent.changeText(await waitFor(() => screen.getByLabelText('Waiting for')), 'the tailor calls');
+    await fireEvent.press(screen.getByLabelText('Save'));
 
-    await fireEvent(screen.getByLabelText('Waiting on'), 'submitEditing');
-
-    await waitFor(() => expect(screen.getByText('Project was deleted or is not on this device')).toBeTruthy());
-    expect(screen.getByDisplayValue('the tailor calls')).toBeTruthy();
-    expect([...screen.data.replica!.waits.collection.values()]).toEqual([]);
+    await waitFor(() => expect(screen.getByText('Waiting: the tailor calls')).toBeTruthy());
+    expect(screen.getByLabelText('Edit "collect the gown", Waiting: the tailor calls')).toBeTruthy();
   });
 
   it('says nothing is scheduled when only undated work exists', async () => {

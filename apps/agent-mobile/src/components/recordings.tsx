@@ -196,7 +196,6 @@ function Recordings({ replica }: { replica: TaskdoReplica }) {
     projects: projects ?? [],
     openTasks: tasks ?? [],
     conditions: conditions ?? [],
-    onAddWaiting: (project) => add.open('waiting', project),
     onError: setWriteError,
     onOpenRecording: (id) => setHolding(recordings?.find((recording) => recording.id === id) ?? null),
   });

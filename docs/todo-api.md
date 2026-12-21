@@ -22,11 +22,14 @@ Errors are `{ "error": "<name>" }`:
 | 400 | `invalid-request` (the body or query does not validate; `message` says why), `nothing to update` |
 | 401 | `unauthorized`: no bearer token, or Clerk rejects it |
 | 404 | `not-found` for an unknown path; `missing-task` on a Task route; `missing-project` on `PATCH /projects/{id}` |
-| 409 | On Task routes, `missing-project`, `missing-recording`, `id-conflict`, `invalid-recurrence`; on `POST /projects`, `id-conflict` |
+| 409 | On Task routes, `missing-project`, `missing-recording`, `id-conflict`, `invalid-recurrence`, `cycle` (moving a Task into a Project its blockers lead back to), `missing-blocker`; on `POST /projects`, `id-conflict` |
 
 Each route keeps its own conflict mapping in `apps/zero-api/src/routes/v1.ts`,
 because one catalog name means different things on different routes.
-`DELETE /projects/{id}` is idempotent and returns the counts it removed.
+`DELETE /projects/{id}` is idempotent and returns how many Tasks it removed,
+`{ "removed": { "tasks": N } }`. A Project's `attention` is `active`, `waiting`,
+`no-next-step`, `backlog`, or `done`. Tasks carry `blockers` and a computed
+`blocked`; there are no blocker routes here, agents change blockers over `/mcp`.
 
 ## Authentication
 

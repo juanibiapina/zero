@@ -128,3 +128,13 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* A released Task's row fades out of a tint once, in the list it lands in. */
+@keyframes release-flash {
+  from { box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--primary) 12%, transparent); }
+  to { box-shadow: inset 0 0 0 999px transparent; }
+}
+.release-flash { animation: release-flash 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .release-flash { animation: none; }
+}

@@ -2,7 +2,7 @@ import { projectParent } from '@zero/agent-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
-import type { Project, ProjectAfter, Task } from '@zero/agent-core';
+import type { Project, Task } from '@zero/agent-core';
 
 import type { TodoData } from '@/lib/todo-data-context';
 import {
@@ -29,6 +29,7 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
   parent: null,
   recordingId: null,
   sortKey: null,
+  blockers: [],
   ...over,
 });
 const project = (id: string, state: Project['state']): Project => ({
@@ -37,17 +38,6 @@ const project = (id: string, state: Project['state']): Project => ({
   icon: '📁',
   description: null,
   state,
-  createdAt: '2026-09-14T06:00:00.000Z',
-});
-
-const after = (projectId: string, refId: string): ProjectAfter => ({
-  id: `${projectId}-after-${refId}`,
-  projectId,
-  kind: 'project-status',
-  text: null,
-  refId,
-  targetStatus: 'done',
-  resolvedAt: null,
   createdAt: '2026-09-14T06:00:00.000Z',
 });
 
@@ -121,8 +111,7 @@ describe('HomeAppIconSync', () => {
 
   it('counts only tasks visible on Home', async () => {
     await renderSync({
-      projects: [project('next', 'in-play'), project('backlog', 'backlog'), project('first', 'in-play'), project('following', 'in-play')],
-      waits: [after('following', 'first')],
+      projects: [project('next', 'in-play'), project('backlog', 'backlog'), project('following', 'in-play')],
       tasks: [
         task('visible'),
         task('scheduled', { parent: projectParent('next'), showUpDate: '2026-09-14' }),
@@ -130,7 +119,7 @@ describe('HomeAppIconSync', () => {
         task('future', { showUpDate: '9999-12-31' }),
         task('undated', { parent: projectParent('next') }),
         task('backlog', { parent: projectParent('backlog'), showUpDate: '2026-09-14' }),
-        task('after', { parent: projectParent('following') }),
+        task('blocked', { parent: projectParent('following'), blockers: [{ kind: 'task', taskId: 'visible' }] }),
       ],
     });
     await expectIcon('ThreeTasks');

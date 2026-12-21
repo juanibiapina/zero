@@ -10,14 +10,19 @@ import { cn } from '@/lib/cn';
 export function CheckCircle({
   label,
   onPress,
+  dashed = false,
 }: {
   label: string;
   onPress: () => void;
+  // A blocked Task: the dashed outline says it cannot be done yet without relying on color.
+  dashed?: boolean;
 }) {
   return (
     <Pressable
       accessibilityLabel={label}
-      className="h-[22px] w-[22px] rounded-full border-[1.5px] border-checkbox"
+      className={dashed
+        ? 'h-[22px] w-[22px] rounded-full border-[1.5px] border-dashed border-foreground-muted'
+        : 'h-[22px] w-[22px] rounded-full border-[1.5px] border-checkbox'}
       hitSlop={8}
       onPress={onPress}
     />

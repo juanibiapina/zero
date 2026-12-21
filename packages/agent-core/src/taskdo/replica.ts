@@ -6,9 +6,10 @@ import type { MergeableStore } from "tinybase";
 
 import type { Project, ProjectState } from "../projects/types";
 import { projectParent } from "../tasks/parent";
+import { sameBlocker } from "./task-blockers-cell";
 import { localToday } from "../tasks/today";
-import type { ProjectAttention, Task } from "./types";
-import { TodoModel, type TodoIssue } from "./model";
+import type { Task, TaskBlocker, WaitingCondition } from "./types";
+import { TodoModel, type TodoIssue, type WaitForResult } from "./model";
 import { MedicineModel, type MedicineInput, type Medicine, type Dose, type Intake, type MedicineReceipt, type MedicineRestock } from "../medicines/model";
 import { NightRoutineModel, readNights, type Night, type NightStep } from "../night-routine/model";
 import { PromptModel, type Prompt, type PromptCommentInput, type PromptResult } from "../prompts/model";
@@ -17,8 +18,7 @@ import { ShoppingListModel, type ShoppingItem, type ShoppingResult } from "../sh
 
 export type TodoRecoveryRepair =
   | "make-task-loose"
-  | "clear-task-recurrence"
-  | "remove-after";
+  | "clear-task-recurrence";
 
 export type TodoRecovery = {
   table: "tasks" | "projects" | "conditions" | "medicines" | "doses" | "intakes";
@@ -31,7 +31,7 @@ export type TodoRecovery = {
 export type TodoSnapshot = {
   tasks: Task[];
   projects: Project[];
-  conditions: ProjectAttention[];
+  conditions: WaitingCondition[];
   recoveries: TodoRecovery[];
   medicines: Medicine[];
   doses: Dose[];
@@ -55,7 +55,10 @@ export type TodoTasks = {
     showUpDate?: string | null,
     projectId?: string | null,
     recurrence?: Recurrence | null,
+    blockers?: TaskBlocker[],
   ) => Transaction;
+  addBlocker: (id: string, blocker: TaskBlocker) => Transaction;
+  removeBlocker: (id: string, blocker: TaskBlocker) => Transaction;
   complete: (id: string, completedOn?: PlainDate) => Transaction;
   completeForever: (id: string) => Transaction;
   undoOccurrence: (taskBefore: Task, completedOn: PlainDate) => Transaction;
@@ -76,12 +79,19 @@ export type TodoProjects = {
   remove: (id: string) => Transaction;
 };
 
+export type WaitForTarget = { conditionId: string } | { text: string };
+
 export type TodoWaits = {
-  collection: Collection<ProjectAttention, string>;
-  addWaiting: (projectId: string, text: string) => Transaction;
-  addAfter: (projectId: string, afterProjectId: string) => Transaction;
-  resolveWaiting: (id: string) => Transaction;
+  collection: Collection<WaitingCondition, string>;
+  // The collection holds open conditions only, so resolving and reopening go
+  // through the model: a collection update of a resolved row would throw.
+  resolve: (id: string) => Promise<void>;
+  reopen: (id: string) => Promise<void>;
   remove: (id: string) => Transaction;
+  // Makes the Tasks wait for the condition, creating it from text, or creates
+  // newTask in projectId waiting for it. undoWaitFor takes back exactly that.
+  waitFor: (target: WaitForTarget, taskIds: string[], newTask?: { text: string; projectId: string }) => Promise<WaitForResult>;
+  undoWaitFor: (result: WaitForResult) => Promise<void>;
 };
 
 export type TodoMedicines = {
@@ -187,13 +197,6 @@ function recoveryFor(store: MergeableStore, issue: TodoIssue): TodoRecovery {
   const detail = {
     "invalid-condition": { reason: "Invalid condition" },
     "invalid-waiting": { reason: "Invalid Waiting condition" },
-    "invalid-after": { reason: "Invalid After relationship" },
-    "missing-source": { reason: "Missing source Project" },
-    "missing-target": { reason: "Missing target Project", repair: "remove-after" as const },
-    "target-done": { reason: "Target Project is Done", repair: "remove-after" as const },
-    self: { reason: "Self After relationship", repair: "remove-after" as const },
-    duplicate: { reason: "Duplicate After relationship", repair: "remove-after" as const },
-    cycle: { reason: "Cyclic After relationship", repair: "remove-after" as const },
   }[issue.reason];
   return { table: "conditions", id: issue.id, text, ...detail };
 }
@@ -230,7 +233,16 @@ function withoutRowMetadata<T extends object>(row: T): T {
   return Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith("$"))) as T;
 }
 
+const BLOCKER_ERRORS: Record<string, string> = {
+  duplicate: "The task already waits for this",
+  self: "A task cannot wait for itself",
+  "own-project": "A task cannot wait for its own Project",
+  cycle: "That would make a loop",
+  "missing-blocker": "What it would wait for is already done or gone",
+};
+
 function taskError(conflict: string): never {
+  if (BLOCKER_ERRORS[conflict]) throw new Error(BLOCKER_ERRORS[conflict]);
   if (conflict === "missing-project") throw new Error("Project was deleted or is not on this device");
   if (conflict === "invalid-recurrence") throw new Error("Recover the invalid recurrence before completing this Task");
   if (conflict === "missing-task") throw new Error("Task not found");
@@ -260,14 +272,10 @@ function projectError(conflict: string): never {
 
 function conditionError(conflict: string): never {
   const message: Record<string, string> = {
+    ...BLOCKER_ERRORS,
     "id-conflict": "Condition id already exists",
+    "missing-task": "Task not found",
     "missing-project": "Project was deleted or is not on this device",
-    "missing-source": "Project was deleted or is not on this device",
-    "missing-target": "Project was deleted or is not on this device",
-    "target-done": "Target Project is Done",
-    self: "A Project cannot be after itself",
-    duplicate: "After relationship already exists",
-    cycle: "After relationship would create a cycle",
     "missing-condition": "Condition not found",
   };
   throw new Error(message[conflict] ?? conflict);
@@ -394,13 +402,11 @@ export function createTaskdoReplica({
     queryClient,
     queryKey: keys.conditions,
     queryFn: async () => snapshot.conditions,
-    getKey: (condition: ProjectAttention) => condition.id,
+    getKey: (condition: WaitingCondition) => condition.id,
     onInsert: ({ transaction, collection }) => settleInOrder(collection, async () => {
       for (const mutation of transaction.mutations) await write(() => {
         const condition = mutation.modified;
-        const result = condition.kind === "free-text"
-          ? model.createWaiting(condition.id, condition.projectId, condition.text, condition.createdAt)
-          : model.createAfter(condition.id, condition.projectId, condition.refId, condition.createdAt);
+        const result = model.createWaiting(condition.id, condition.text, condition.createdAt);
         if (!result.ok) conditionError(result.conflict);
       });
     }),
@@ -419,10 +425,14 @@ export function createTaskdoReplica({
 
   const taskActions: TodoTasks = {
     collection: tasks,
-    add: (text, showUpDate = null, projectId = null, recurrence = null) => tasks.insert({
+    add: (text, showUpDate = null, projectId = null, recurrence = null, blockers = []) => tasks.insert({
       id: randomId(), text, createdAt: now().toISOString(), showUpDate: recurrence?.origin ?? showUpDate,
       parent: projectParent(projectId), recordingId: null, recurrence, recurrenceDate: recurrence?.origin ?? null,
-      completedAt: null, sortKey: null,
+      completedAt: null, sortKey: null, blockers,
+    }),
+    addBlocker: (id, blocker) => tasks.update(id, (draft) => { draft.blockers = [...draft.blockers, blocker]; }),
+    removeBlocker: (id, blocker) => tasks.update(id, (draft) => {
+      draft.blockers = draft.blockers.filter((entry) => !sameBlocker(entry, blocker));
     }),
     edit: (id, text, schedule) => tasks.update(id, (draft) => {
       draft.text = text;
@@ -463,16 +473,29 @@ export function createTaskdoReplica({
   };
   const waitActions: TodoWaits = {
     collection: waits,
-    addWaiting: (projectId, text) => waits.insert({
-      id: randomId(), projectId, kind: "free-text", text, refId: null,
-      targetStatus: null, resolvedAt: null, createdAt: now().toISOString(),
+    resolve: (id) => write(() => {
+      const result = model.resolveWaiting(id);
+      if (!result.ok) conditionError(result.conflict);
     }),
-    addAfter: (projectId, refId) => waits.insert({
-      id: randomId(), projectId, kind: "project-status", text: null, refId,
-      targetStatus: "done", resolvedAt: null, createdAt: now().toISOString(),
+    reopen: (id) => write(() => {
+      const result = model.setConditionResolvedAt(id, null);
+      if (!result.ok) conditionError(result.conflict);
     }),
-    resolveWaiting: (id) => waits.update(id, (draft) => { draft.resolvedAt = now().toISOString(); }),
     remove: (id) => waits.delete(id),
+    async waitFor(target, taskIds, newTask) {
+      let created!: WaitForResult;
+      await write(() => {
+        const result = model.waitFor(
+          "conditionId" in target ? target : { id: randomId(), text: target.text },
+          taskIds,
+          newTask && { id: randomId(), text: newTask.text, parent: projectParent(newTask.projectId), createdAt: now().toISOString() },
+        );
+        if (!result.ok) conditionError(result.conflict);
+        created = result.value;
+      });
+      return created;
+    },
+    undoWaitFor: (result) => write(() => { model.undoWaitFor(result); }),
   };
 
   return {

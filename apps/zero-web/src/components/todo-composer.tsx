@@ -2,12 +2,12 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { isNull, type Transaction } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
-import { showsOnHome, TaskDraft, toast, type ProjectSelection, type TaskdoReplica } from "@zero/agent-core";
+import { projectTasks, shorten, showsOnHome, TaskDraft, toast, type ProjectSelection, type TaskdoReplica } from "@zero/agent-core";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EmojiGrid, IconStrip } from "@/components/icon-picker";
-import { ProjectOptionList } from "@/components/ProjectOptionList";
+import { AFTER_GLYPH } from "@/components/blocker-sheet";
 import { TaskFields } from "@/components/task-fields";
 import { reportTodoError } from "@/lib/todo-feedback";
 import { useLocalDay } from "@/lib/local-day";
@@ -15,8 +15,8 @@ import { useTodoData } from "@/lib/todo-data";
 import { useNewProjectIcon } from "@/lib/new-project-icon";
 import { useProjectSuggestion } from "@/lib/project-suggestion";
 
-export type TodoAddKind = "task" | "project" | "waiting" | "after" | "shopping";
-const LABELS: Record<TodoAddKind, string> = { task: "Task", project: "Project", waiting: "Waiting condition", after: "After project", shopping: "Shopping" };
+export type TodoAddKind = "task" | "project" | "shopping";
+const LABELS: Record<TodoAddKind, string> = { task: "Task", project: "Project", shopping: "Shopping" };
 
 export function TodoComposer({ replica, home = false, projectId: contextProjectId = null, initialKind = "task", kinds: kindsOverride, onCreated, onDraftChange }: {
   replica: TaskdoReplica;
@@ -36,6 +36,10 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
   const [pending, setPending] = useState(false);
   const [pickingIcon, setPickingIcon] = useState(false);
   const [retryAddition, setRetryAddition] = useState<(() => Promise<void>) | null>(null);
+  // "Then": in a Project, each added Task waits for the one added before it, or
+  // for the Project's last open Task. The composer stays open and lists them.
+  const [then, setThen] = useState(false);
+  const [added, setAdded] = useState<{ id: string; text: string; chained: boolean }[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const saveErrorToast = useRef<string | null>(null);
   const { data: projects = [] } = useLiveQuery((q) => q.from({ p: replica.projects.collection }));
@@ -55,9 +59,10 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
   });
   const projectIcon = useNewProjectIcon({ title: kind === "project" ? text : "", enabled: authenticatedFeatures && kind === "project" });
   const projectId = projectChoice.selection.projectId;
-  const context = projects.find((project) => project.id === contextProjectId);
-  const kinds: TodoAddKind[] = kindsOverride ?? (contextProjectId ? ["task", "waiting", "after", "project"] : ["task", "project", "shopping"]);
-  const placeholder = kind === "project" ? "Name an outcome" : kind === "waiting" ? "What are you waiting for?" : kind === "shopping" ? "Add to shopping list" : "Add a task";
+  const data = useMemo(() => ({ tasks, projects, conditions }), [tasks, projects, conditions]);
+  const kinds: TodoAddKind[] = kindsOverride ?? (contextProjectId ? ["task", "project"] : ["task", "project", "shopping"]);
+  const placeholder = kind === "project" ? "Name an outcome" : kind === "shopping" ? "Add to shopping list" : "Add a task";
+  const thenPrevious = added.at(-1) ?? (contextProjectId ? projectTasks(contextProjectId, data).at(-1) ?? null : null);
   const reset = () => {
     setDraft(TaskDraft.create()); projectChoice.reset(contextSelection); projectIcon.reset(); onDraftChange?.(false);
   };
@@ -83,20 +88,14 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
     }
     onSaved();
   };
-  const add = async (afterId?: string) => {
+  const add = async () => {
     if (pending) return;
     const title = (kind === "task" ? effectiveText : text).trim();
-    if (!retryAddition && kind !== "after" && !title) return;
+    if (!retryAddition && !title) return;
     setPending(true);
     try {
       if (retryAddition) { await retryAddition(); return; }
-      if (kind === "after") {
-        if (!contextProjectId || !afterId) return;
-        await persist(replica.waits.addAfter(contextProjectId, afterId));
-      } else if (kind === "waiting") {
-        if (!contextProjectId) return;
-        await persist(replica.waits.addWaiting(contextProjectId, title));
-      } else if (kind === "shopping") {
+      if (kind === "shopping") {
         await replica.shopping.add(title);
         if (!kinds.every((value) => value === "shopping")) {
           toast("Added to shopping list", { description: title, action: { label: "View", onPress: () => void navigate("/shopping") } });
@@ -109,8 +108,19 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
           else toast("Project created", { description: title, action: { label: "View", onPress: () => void navigate(`/projects/${id}`) } });
         });
       } else {
-        await persist(replica.tasks.add(title, effectiveDate, projectId, recurrence), () => {
-          const landsOnHome = showsOnHome({ showUpDate: effectiveDate, completedAt: null, parent: projectId ? { kind: "project", projectId } : null }, projects, conditions, today);
+        const chained = then && contextProjectId != null && projectId === contextProjectId;
+        const blockers = chained && thenPrevious ? [{ kind: "task" as const, taskId: thenPrevious.id }] : [];
+        const tx = replica.tasks.add(title, effectiveDate, projectId, recurrence, blockers);
+        if (chained) {
+          const id = String(tx.mutations[0]?.key);
+          await persist(tx);
+          setAdded((current) => [...current, { id, text: title, chained: blockers.length > 0 }]);
+          reset();
+          input.current?.focus();
+          return;
+        }
+        await persist(tx, () => {
+          const landsOnHome = showsOnHome({ showUpDate: effectiveDate, completedAt: null, parent: projectId ? { kind: "project", projectId } : null, blockers }, data, today);
           if (projectId && projectId !== contextProjectId && !(home && landsOnHome)) {
             const project = projects.find((item) => item.id === projectId);
             const future = effectiveDate != null && effectiveDate > today;
@@ -134,15 +144,13 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
           <input type="radio" name="add-kind" checked={kind === value} onChange={() => setKind(value)} />{LABELS[value]}
         </label>)}
       </div> : null}
-      {(kind === "waiting" || kind === "after") && context ? <p className="text-sm text-muted-foreground">For {context.icon} {context.title}</p> : null}
-      {kind === "after" ? <ProjectOptionList projects={projects} conditions={conditions} afterSourceProjectId={contextProjectId ?? undefined} emptyCopy="No available projects" onPick={(id) => { if (id) void add(id); }} /> : <>
         <TaskFields compact draft={draftView}
           inputProps={{ ref: input, autoFocus: true, placeholder, "aria-label": placeholder }}
           onChangeText={(next) => { setDraft((current) => current.change(next)); onDraftChange?.(next.trim() !== ""); }}
           onDismissRange={(range) => setDraft((current) => current.dismiss(range))}
           trailing={<Button type="submit" disabled={pending || (kind === "task" ? draftView.commit.kind !== "ready" : !effectiveText.trim())}>{pending ? "Saving…" : "Add"}</Button>}
           dateField={kind === "task" ? { onPick: (next) => setDraft((current) => current.pickCreationDate(next, today)) } : undefined}
-          projectField={kind === "task" ? { projects, conditions, projectId, loading: projectChoice.loading, onClear: () => projectChoice.pick(null), onPick: projectChoice.pick } : undefined}
+          projectField={kind === "task" ? { projects, tasks, conditions, projectId, loading: projectChoice.loading, onClear: () => projectChoice.pick(null), onPick: projectChoice.pick } : undefined}
           leading={kind === "project" ? <Popover open={pickingIcon} onOpenChange={setPickingIcon}>
             <PopoverTrigger asChild>
               <button type="button" aria-label={`Change icon, ${projectIcon.choice.icon}`}
@@ -155,7 +163,21 @@ export function TodoComposer({ replica, home = false, projectId: contextProjectI
           </Popover> : undefined}
         />
         {kind === "project" && authenticatedFeatures ? <IconStrip icons={projectIcon.choice.icons} chosen={projectIcon.choice.icon} onPick={projectIcon.pick} /> : null}
-      </>}
+        {kind === "task" && contextProjectId ? <div className="flex flex-col gap-1">
+          <button type="button" role="switch" aria-checked={then} aria-label="Then: each new task waits for the one before"
+            onClick={() => { setThen((current) => !current); input.current?.focus(); }}
+            className={then
+              ? "flex min-h-10 items-center gap-2 self-start rounded-md bg-muted px-3 text-sm font-medium"
+              : "flex min-h-10 items-center gap-2 self-start rounded-md border px-3 text-sm text-muted-foreground"}>
+            <span aria-hidden className={then ? "relative h-4 w-7 rounded-full bg-primary" : "relative h-4 w-7 rounded-full bg-muted-foreground/40"}>
+              <span className={then ? "absolute top-0.5 right-0.5 size-3 rounded-full bg-background" : "absolute top-0.5 left-0.5 size-3 rounded-full bg-background"} />
+            </span>
+            {then && thenPrevious ? `Then · after “${shorten(thenPrevious.text, 26)}”` : "Then"}
+          </button>
+          {added.length ? <ul aria-label="Added" className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+            {added.map((item) => <li key={item.id}><span aria-hidden>{item.chained ? AFTER_GLYPH : "✓"}</span> {item.text}</li>)}
+          </ul> : null}
+        </div> : null}
     </fieldset>
     {retryAddition ? <div className="flex flex-col gap-2"><p role="alert" className="text-sm text-destructive">Your addition is still in memory. Save it again before continuing.</p><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Try saving again"}</Button></div> : null}
   </form>;

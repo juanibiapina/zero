@@ -169,7 +169,7 @@ function Home({ replica }: { replica: TaskdoReplica }) {
   // sort key. The server returns all open tasks; this pass drops future-dated
   // ones (they belong to Upcoming) and unavailable project tasks.
   const list = useMemo(
-    () => homeTasks(tasks ?? [], projects ?? [], conditions ?? [], today),
+    () => homeTasks({ tasks: tasks ?? [], projects: projects ?? [], conditions: conditions ?? [] }, today),
     [tasks, projects, conditions, today],
   );
 
@@ -195,7 +195,6 @@ function Home({ replica }: { replica: TaskdoReplica }) {
     projects: projects ?? [],
     openTasks: tasks ?? [],
     conditions: conditions ?? [],
-    onAddWaiting: (project) => add.open('waiting', project),
     onError: setWriteError,
     waitForPersist: true,
   });

@@ -1,5 +1,10 @@
 import { MEDICINE_TASK_ICON, restockWithUndo, taskCompletion, taskCompletionMessage, taskMedicineId, taskProjectId } from "@zero/agent-core";
 import {
+  isBlocked,
+  markReleased,
+  openBlockers,
+  releaseFor,
+  taskBlockedCaption,
   PROJECT_DISPLAY_STATUS_LABELS,
   projectStatusSections,
   messageOf,
@@ -20,7 +25,9 @@ import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { AFTER_GLYPH, BlockerSheet, WAITING_GLYPH } from '@/components/blocker-sheet';
 import { PillCountSheet } from '@/components/pill-count-sheet';
+import { WaitAfterSheet, type WaitAfter } from '@/components/wait-after-sheet';
 import { TaskEditorSheet } from '@/components/task-editor-sheet';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetSectionList } from '@/components/ui/sheet';
@@ -44,11 +51,9 @@ type ProjectPickerSheetProps = {
   open: boolean;
   title?: string;
   projects: Project[];
+  tasks: Task[];
   conditions: WaitingCondition[];
-  afterSourceProjectId?: string | null;
   selectedProjectId: string | null;
-  showNoProject?: boolean;
-  emptyCopy?: string;
   onPick: (projectId: string | null) => void;
   onClose: () => void;
 };
@@ -63,21 +68,19 @@ export function ProjectPickerSheet(props: ProjectPickerSheetProps) {
 
 function ProjectPicker({
   projects,
+  tasks,
   conditions,
-  afterSourceProjectId,
   selectedProjectId,
   onPick,
   title = 'Move to project',
-  showNoProject = true,
-  emptyCopy,
 }: ProjectPickerSheetProps) {
   const [filter, setFilter] = useState('');
   const [collapseOverride, setCollapseOverride] = useState<Partial<Record<ProjectDisplayStatus, boolean>>>({});
   const needle = filter.trim();
   const grouped = useMemo(() => projectStatusSections({
-    projects, conditions, filter, collapseOverride, afterSourceProjectId,
+    projects, tasks, conditions, filter, collapseOverride,
     startExpanded: true,
-  }), [projects, conditions, filter, collapseOverride, afterSourceProjectId]);
+  }), [projects, tasks, conditions, filter, collapseOverride]);
   const sections = useMemo(() => grouped.map((section) => ({
     ...section, data: section.collapsed ? [] : section.projects,
   })), [grouped]);
@@ -101,15 +104,13 @@ function ProjectPicker({
         />
       </View>
 
-      {showNoProject ? (
-        <QuickRow
-          icon="⊘"
-          label="No project"
-          onPress={() => onPick(null)}
-          testID="project-none"
-          selected={selectedProjectId == null}
-        />
-      ) : null}
+      <QuickRow
+        icon="⊘"
+        label="No project"
+        onPress={() => onPick(null)}
+        testID="project-none"
+        selected={selectedProjectId == null}
+      />
 
       <SheetSectionList
         style={{ flexShrink: 1, borderTopWidth: 1, borderTopColor: divider }}
@@ -119,9 +120,9 @@ function ProjectPicker({
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={
-          needle || emptyCopy ? (
+          needle ? (
             <Text className="px-screen-x py-4 text-foreground-secondary">
-              {needle ? 'No matching projects' : emptyCopy}
+              No matching projects
             </Text>
           ) : undefined
         }
@@ -208,6 +209,8 @@ function QuickRow({
 type ScheduleSheetProps = {
   open: boolean;
   showUpDate: string | null | undefined;
+  // Shown under the options, e.g. that a date does not bring a blocked Task to Home.
+  note?: string | null;
   recurrenceLabel?: string;
   onStopRecurrence?: () => void;
   onCompleteForever?: () => void;
@@ -225,6 +228,7 @@ export function ScheduleSheet(props: ScheduleSheetProps) {
 
 function Scheduler({
   showUpDate,
+  note,
   recurrenceLabel,
   onStopRecurrence,
   onCompleteForever,
@@ -384,6 +388,7 @@ function Scheduler({
           selected={selected == null}
         />
       </View>
+      {note ? <Text variant="caption" className="px-screen-x pb-2 pt-1">{note}</Text> : null}
     </View>
   );
 }
@@ -412,7 +417,6 @@ export function useTaskDetail({
   openTasks,
   conditions,
   currentProjectId,
-  onAddWaiting,
   onError,
   onOpenRecording,
   waitForPersist = false,
@@ -424,9 +428,6 @@ export function useTaskDetail({
   conditions: WaitingCondition[];
   // The project route already open behind this editor, when there is one.
   currentProjectId?: string | null;
-  // Project-task completion delegates contextual Waiting creation to the one
-  // Project add module mounted by the host screen.
-  onAddWaiting: (project: Project) => void;
   // Each screen passes its own write-error setter (clears on null).
   onError: (message: string | null) => void;
   // Shows a Recording without leaving the screen. Without it, the editor opens
@@ -442,6 +443,10 @@ export function useTaskDetail({
   const [scheduling, setScheduling] = useState(false);
   const [picking, setPicking] = useState(false);
   const [restocking, setRestocking] = useState<{ task: Task; medicineId: string } | null>(null);
+  const [blocking, setBlocking] = useState(false);
+  const [waitAfter, setWaitAfter] = useState<WaitAfter | null>(null);
+  const data = useMemo(() => ({ tasks: openTasks, projects, conditions }), [openTasks, projects, conditions]);
+  const reportError = useCallback((message: string) => onError(message), [onError]);
   const today = useLocalDay();
   const projectJumpColor = useColor('--color-accent');
   const closingDetailRef = useRef(false);
@@ -553,10 +558,12 @@ export function useTaskDetail({
       const project = itemProjectId
         ? projects.find((candidate) => candidate.id === itemProjectId)
         : null;
+      // Computed before the write, so the toast can say where released Tasks went.
+      const release = releaseFor(replica, { kind: 'task-completed', id: item.id }, today);
       undoableAction({
         message: () => taskCompletionMessage(api.collection.get(item.id), today),
-        description: project ? `${project.icon} ${project.title}` : undefined,
-        descriptionAction: project
+        description: release.line ?? (project ? `${project.icon} ${project.title}` : undefined),
+        descriptionAction: project && !release.line
           ? {
               accessibilityLabel: `Open project ${project.title}`,
               onPress: () =>
@@ -566,11 +573,15 @@ export function useTaskDetail({
         secondaryAction: project
           ? {
               label: 'Waiting…',
-              accessibilityLabel: `Add waiting condition to ${project.title}`,
-              onPress: () => onAddWaiting(project),
+              accessibilityLabel: `What ${project.title} waits for now`,
+              onPress: () => setWaitAfter({ project, completed: item }),
             }
           : undefined,
-        act: () => api.complete(item.id, today),
+        act: () => {
+          const tx = api.complete(item.id, today);
+          markReleased(release.ids);
+          return tx;
+        },
         undo: () =>
           item.recurrence
             ? api.undoOccurrence(item, today)
@@ -578,7 +589,7 @@ export function useTaskDetail({
         onError,
       });
     },
-    [api, onAddWaiting, onError, projects, today],
+    [api, onError, projects, replica, today],
   );
 
   const completeFromSheet = useCallback(() => {
@@ -696,6 +707,25 @@ export function useTaskDetail({
               }
             : undefined
         }
+        blockerAction={
+          selected
+            ? {
+                label: taskBlockedCaption(selected, data) ?? 'Waits for…',
+                icon: isBlocked(selected, data)
+                  ? openBlockers(selected, data)[0].kind === 'waiting' ? WAITING_GLYPH : AFTER_GLYPH
+                  : WAITING_GLYPH,
+                accessibilityLabel: 'Waits for',
+                active: isBlocked(selected, data),
+                onPress: () => { if (commitDraft()) setBlocking(true); },
+                testID: 'task-blockers',
+              }
+            : undefined
+        }
+        note={
+          selected && isBlocked(selected, data)
+            ? openBlockers(selected, data).length > 1 ? 'Off Home until these resolve.' : 'Off Home until this resolves.'
+            : null
+        }
         recordingAction={
           selectedRecording
             ? {
@@ -713,6 +743,9 @@ export function useTaskDetail({
       <ScheduleSheet
         open={scheduling && selected != null}
         showUpDate={selected?.showUpDate}
+        note={selected && isBlocked(selected, data)
+          ? 'A date doesn’t bring a blocked Task to Home. It shows on its day once nothing blocks it.'
+          : null}
         recurrenceLabel={selected?.recurrence ? toText(selected.recurrence) : undefined}
         onStopRecurrence={selected?.recurrence ? stopRecurrence : undefined}
         onCompleteForever={selected?.recurrence ? completeForever : undefined}
@@ -723,10 +756,29 @@ export function useTaskDetail({
       <ProjectPickerSheet
         open={picking && selected != null}
         projects={projects}
+        tasks={openTasks}
         conditions={conditions}
         selectedProjectId={selectedProjectId}
         onPick={onPickProject}
         onClose={() => setPicking(false)}
+      />
+
+      <BlockerSheet
+        open={blocking}
+        task={selected}
+        data={data}
+        replica={replica}
+        today={today}
+        onClose={() => setBlocking(false)}
+        onError={reportError}
+      />
+
+      <WaitAfterSheet
+        target={waitAfter}
+        data={data}
+        replica={replica}
+        onClose={() => setWaitAfter(null)}
+        onError={reportError}
       />
 
       <PillCountSheet

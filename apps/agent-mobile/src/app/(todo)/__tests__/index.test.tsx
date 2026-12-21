@@ -2,7 +2,7 @@ import { localToday, projectParent } from '@zero/agent-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { defaultToastController, type Project, type ProjectAttention, type Task } from '@zero/agent-core';
+import { defaultToastController, type Project, type Task, type WaitingCondition } from '@zero/agent-core';
 
 import {
   createInMemoryTodoData,
@@ -32,6 +32,7 @@ const task = (id: string, text: string, over: Partial<Task> = {}): Task => ({
   parent: null,
   recordingId: null,
   sortKey: null,
+  blockers: [],
   ...over,
 });
 const project = (id: string, title: string, over: Partial<Project> = {}): Project => ({
@@ -43,25 +44,8 @@ const project = (id: string, title: string, over: Partial<Project> = {}): Projec
   createdAt: '2026-09-01T00:00:00.000Z',
   ...over,
 });
-const after = (projectId: string, refId: string): ProjectAttention => ({
-  id: 'after',
-  projectId,
-  kind: 'project-status',
-  text: null,
-  refId,
-  targetStatus: 'done',
-  resolvedAt: null,
-  createdAt: '2026-09-01T00:00:00.000Z',
-});
-const waiting = (projectId: string, id = `waiting-${projectId}`): ProjectAttention => ({
-  id,
-  projectId,
-  kind: 'free-text',
-  text: 'a reply',
-  refId: null,
-  targetStatus: null,
-  resolvedAt: null,
-  createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+const condition = (id: string, text: string): WaitingCondition => ({
+  id, text, resolvedAt: null, createdAt: '2026-09-01T00:00:00.000Z',
 });
 
 async function renderScreen(seed: InMemoryTodoSeed = {}, guest = false) {
@@ -102,10 +86,7 @@ describe('HomeScreen', () => {
   it('shows only All done when Home has no tasks, whatever projects exist', async () => {
     const nextOne = project('next-1', 'Finish diploma');
     const waitingOne = project('waiting-1', 'Hear from the landlord');
-    const screen = await renderScreen({
-      projects: [nextOne, waitingOne],
-      waits: [waiting(waitingOne.id)],
-    });
+    const screen = await renderScreen({ projects: [nextOne, waitingOne] });
 
     await waitFor(() => expect(screen.getByText('All done')).toBeTruthy());
     expect(screen.queryByText('Finish diploma')).toBeNull();
@@ -126,14 +107,36 @@ describe('HomeScreen', () => {
     expect(screen.getByLabelText('Account')).toBeTruthy();
   });
 
-  it('shows arrived project work even when the project has an unresolved After relationship', async () => {
+  it('keeps a blocked task off Home and brings it back when its condition resolves', async () => {
     const screen = await renderScreen({
-      projects: [project('p', 'Diploma')],
-      tasks: [task('t', 'pack boxes', { parent: projectParent('p'), showUpDate: '2026-09-01' })],
-      waits: [after('p', 'missing-prerequisite')],
+      projects: [project('p', 'Divorce')],
+      conditions: [condition('w', 'Court sends the papers')],
+      tasks: [
+        task('free', 'find the decree', { parent: projectParent('p') }),
+        task('held', 'post the certificate', { parent: projectParent('p'), showUpDate: '2026-09-01',
+          blockers: [{ kind: 'waiting', conditionId: 'w' }] }),
+      ],
     });
-    await waitFor(() => expect(screen.getByText('pack boxes')).toBeTruthy());
-    expect(screen.getByText('🎓')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('find the decree')).toBeTruthy());
+    expect(screen.queryByText('post the certificate')).toBeNull();
+
+    await act(async () => { await screen.data.replica!.waits.resolve('w'); });
+    await waitFor(() => expect(screen.getByText('post the certificate')).toBeTruthy());
+  });
+
+  it('says where a released task went when its blocker is completed', async () => {
+    const screen = await renderScreen({
+      projects: [project('p', 'Divorce')],
+      tasks: [
+        task('a', 'find the decree', { parent: projectParent('p'), sortKey: 'a0' }),
+        task('b', 'send the documents', { parent: projectParent('p'), sortKey: 'a1', blockers: [{ kind: 'task', taskId: 'a' }] }),
+      ],
+    });
+    await waitFor(() => expect(screen.getByText('find the decree')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Complete "find the decree"'));
+
+    expect(defaultToastController.getSnapshot()[0]?.description).toBe('“send the documents” is now on Home');
+    await waitFor(() => expect(screen.getByText('send the documents')).toBeTruthy());
   });
 
   it('adds a loose task through the screen API', async () => {
@@ -150,10 +153,14 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('adds Waiting for a completed task\'s project, then offers only Task and Project from Add', async () => {
+  it('asks what a completed task\'s project waits for, then offers only Task and Project from Add', async () => {
     const screen = await renderScreen({
       projects: [project('p', 'Run a 5K')],
-      tasks: [task('t', 'register for the race', { parent: projectParent('p'), showUpDate: '2026-09-01' })],
+      tasks: [
+        task('t', 'register for the race', { parent: projectParent('p'), sortKey: 'a0' }),
+        task('n', 'buy running shoes', { parent: projectParent('p'), sortKey: 'a1' }),
+        task('l', 'stretch', { parent: projectParent('p'), sortKey: 'a2' }),
+      ],
     });
     await waitFor(() => expect(screen.getByText('register for the race')).toBeTruthy());
     await fireEvent.press(screen.getByLabelText('Complete "register for the race"'));
@@ -161,15 +168,17 @@ describe('HomeScreen', () => {
     const toast = defaultToastController.getSnapshot()[0];
     expect(toast?.secondaryAction?.label).toBe('Waiting…');
     await act(async () => toast?.secondaryAction?.onPress());
-    const input = await waitFor(() => screen.getByLabelText('Waiting on'));
-    expect(screen.getByLabelText('Project Run a 5K')).toBeTruthy();
-    await fireEvent.changeText(input, 'the bib arrives');
-    await fireEvent(input, 'submitEditing');
+    expect(await waitFor(() => screen.getByText('What does 🎓 Run a 5K wait for now?'))).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'buy running shoes' }).props.accessibilityState).toEqual({ checked: true });
+    expect(screen.getByRole('checkbox', { name: 'stretch' }).props.accessibilityState).toEqual({ checked: false });
+    await fireEvent.changeText(screen.getByLabelText('Waiting for'), 'the bib arrives');
+    await fireEvent.press(screen.getByLabelText('Save'));
 
-    await waitFor(() => expect(screen.queryByLabelText('Waiting on')).toBeNull());
-    expect([...screen.data.replica!.waits.collection.values()]).toMatchObject([
-      { projectId: 'p', text: 'the bib arrives' },
-    ]);
+    await waitFor(() => expect(screen.queryByText('buy running shoes')).toBeNull());
+    expect(screen.getByText('stretch')).toBeTruthy();
+    expect(defaultToastController.getSnapshot()[0]).toMatchObject({
+      message: 'Waiting: the bib arrives', description: '1 task off Home until it resolves',
+    });
 
     await fireEvent.press(screen.getByLabelText('Add'));
     expect(screen.getByPlaceholderText('Add a task')).toBeTruthy();

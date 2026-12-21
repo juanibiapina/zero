@@ -7,7 +7,6 @@ import type { Recurrence } from "@zeroapps/recurrence";
 import type { Env } from "../types";
 import {
   TaskDomain,
-  type AddProjectAfterResult,
   type Project,
   type ProjectDefaults,
   type ProjectState,
@@ -15,7 +14,6 @@ import {
   type Task,
   type TaskParent,
   type Transcript,
-  type WaitingCondition,
 } from "./domain";
 import type { SetTranscriptResult } from "@zero/agent-core";
 import { reportError } from "../reporting/posthog";
@@ -87,32 +85,12 @@ export class TaskDO extends WsServerDurableObject<Env> {
     return this.domain.setProjectState(id, state);
   }
 
-  deleteProject(id: string): Promise<{ tasks: number; conditions: number; afters: number }> {
+  deleteProject(id: string): Promise<{ tasks: number }> {
     return this.domain.deleteProject(id);
-  }
-
-  listWaitingConditions(): WaitingCondition[] {
-    return this.purging ? [] : this.domain.listWaitingConditions();
   }
 
   listConditionRecoveries() {
     return this.purging ? [] : this.domain.listConditionRecoveries();
-  }
-
-  addWaitingCondition(id: string, projectId: string, text: string): Promise<WaitingCondition | null> {
-    return this.domain.addWaitingCondition(id, projectId, text);
-  }
-
-  addProjectAfter(id: string, projectId: string, refId: string): Promise<AddProjectAfterResult> {
-    return this.domain.addProjectAfter(id, projectId, refId);
-  }
-
-  resolveWaitingCondition(id: string): Promise<WaitingCondition | null> {
-    return this.domain.resolveWaitingCondition(id);
-  }
-
-  deleteWaitingCondition(id: string): Promise<void> {
-    return this.domain.deleteWaitingCondition(id);
   }
 
   listTasks(): Task[] {

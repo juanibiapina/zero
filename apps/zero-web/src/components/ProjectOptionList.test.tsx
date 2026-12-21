@@ -1,33 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { type Project, type WaitingCondition } from "@zero/agent-core";
+import { type Project, type Task, type WaitingCondition } from "@zero/agent-core";
 import { ProjectOptionList } from "./ProjectOptionList";
 
 const project = (id: string, state: Project["state"] = "in-play"): Project => ({
   id, title: id, state, icon: "📁", description: null, createdAt: "2026-01-01",
 });
+const task = (id: string, projectId: string, blockers: Task["blockers"] = []): Task => ({
+  id, text: id, showUpDate: null, recurrence: null, recurrenceDate: null, createdAt: "2026-01-01",
+  completedAt: null, parent: { kind: "project", projectId }, recordingId: null, sortKey: null, blockers,
+});
 const projects = [
-  project("active"), project("waiting"), project("after"),
-  project("target"), ...Array.from({ length: 6 }, (_, i) => project(`backlog ${i}`, "backlog")),
+  project("active"), project("waiting"), project("empty"),
+  ...Array.from({ length: 6 }, (_, i) => project(`backlog ${i}`, "backlog")),
   project("done", "done"),
 ];
-const conditions: WaitingCondition[] = [
-  { id: "wait", projectId: "waiting", kind: "free-text", text: "Reply", refId: null,
-    targetStatus: null, createdAt: "2026-01-01", resolvedAt: null },
-  { id: "after-link", projectId: "after", kind: "project-status", text: null, refId: "target",
-    targetStatus: "done", createdAt: "2026-01-01", resolvedAt: null },
-];
-const props = { projects, conditions, onPick: vi.fn() };
+const conditions: WaitingCondition[] = [{ id: "wait", text: "Reply", createdAt: "2026-01-01", resolvedAt: null }];
+const tasks = [task("a", "active"), task("w", "waiting", [{ kind: "waiting", conditionId: "wait" }])];
+const props = { projects, tasks, conditions, onPick: vi.fn() };
 
 describe("ProjectOptionList", () => {
-  it("orders status sections and keeps Backlog and After reachable", () => {
+  it("orders status sections and keeps Backlog reachable", () => {
     const onPick = vi.fn();
     render(<ProjectOptionList {...props} onPick={onPick} showNoProject selectedProjectId={null} />);
-    const headers = screen.getAllByRole("button", { name: /^(Active|Waiting|After|Backlog), / });
+    const headers = screen.getAllByRole("button", { name: /^(Active|Waiting|No next step|Backlog), / });
     expect(headers.map((header) => header.getAttribute("aria-label"))).toEqual([
-      "Active, 2", "Waiting, 1", "After, 1", "Backlog, 6",
+      "Active, 1", "Waiting, 1", "No next step, 1", "Backlog, 6",
     ]);
-    expect(screen.getByRole("button", { name: "After, 1" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Backlog, 6" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByRole("button", { name: "done" })).toBeNull();
     expect(screen.getByRole("button", { name: "No project" })).toBeInTheDocument();
@@ -56,18 +55,4 @@ describe("ProjectOptionList", () => {
     expect(screen.getByRole("button", { name: "Backlog, 6" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("groups only eligible After targets against the full Project context", () => {
-    const onPick = vi.fn();
-    render(<ProjectOptionList {...props} projects={[project("source"), ...projects]}
-      conditions={[...conditions, { id: "existing", projectId: "source", kind: "project-status",
-        text: null, refId: "target", targetStatus: "done", createdAt: "2026-01-01", resolvedAt: null }]}
-      afterSourceProjectId="source" onPick={onPick} emptyCopy="No available projects" />);
-    expect(screen.getByRole("button", { name: "Backlog, 6" })).toHaveAttribute("aria-expanded", "true");
-    fireEvent.change(screen.getByRole("textbox", { name: "Filter After projects" }), { target: { value: "backlog 5" } });
-    expect(screen.getByRole("button", { name: "Backlog, 1" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.queryByRole("button", { name: "No project" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "target" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "backlog 5" }));
-    expect(onPick).toHaveBeenCalledWith("backlog 5");
-  });
 });
