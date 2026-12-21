@@ -18,7 +18,6 @@ import { findTodoOperation, runTodoOperation, type OperationOutcome } from "@zer
 import type { Recurrence } from "@zeroapps/recurrence";
 import type { MergeableStore } from "tinybase";
 
-
 export type AddProjectAfterResult =
   | { relationship: ProjectAfter }
   | { conflict: ProjectAfterConflict };
