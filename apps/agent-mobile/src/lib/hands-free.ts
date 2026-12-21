@@ -32,7 +32,7 @@ export type HandsFreeSession = {
   stop: () => Promise<void>;
 };
 
-const FENCE = /^ {0,3}(```|~~~)\s*([\w-]*)[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm;
+const FENCE = /^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm;
 
 export function speakable(markdown: string): string {
   return markdown

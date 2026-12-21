@@ -39,10 +39,7 @@ const MAX_QUOTE = 300;
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 const cap = (text: string) => (text.length > MAX_QUOTE ? `${text.slice(0, MAX_QUOTE - 1)}…` : text);
-
-function passageOf(block: Element): string {
-  return cap(squash(block.textContent ?? ''));
-}
+const textOf = (block: Element) => squash(block.textContent ?? '');
 
 // The innermost block whose text holds the quote: the passage a comment was
 // left on. A capped quote matches on the part before its ellipsis.
@@ -51,8 +48,8 @@ function anchorOf(root: HTMLElement, quote: string): Element | null {
   if (!wanted) return null;
   let best: Element | null = null;
   for (const block of root.querySelectorAll(BLOCKS)) {
-    const text = squash(block.textContent ?? '');
-    if (text.includes(wanted) && (!best || text.length <= squash(best.textContent ?? '').length)) best = block;
+    const text = textOf(block);
+    if (text.includes(wanted) && (!best || text.length <= textOf(best).length)) best = block;
   }
   return best;
 }
@@ -130,14 +127,12 @@ export default function PromptDocument({
   markdown, comments, pendingQuote, canComment, dark, colors, onPassage, onRemoveComment, onOpenLink,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const [rendered, setRendered] = useState(0);
   const [selection, setSelection] = useState<{ quote: string; at: number; top: number; left: number } | null>(null);
 
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     element.innerHTML = DOMPurify.sanitize(renderPromptMarkdown(markdown));
-    setRendered((count) => count + 1);
   }, [markdown]);
 
   useEffect(() => {
@@ -176,7 +171,7 @@ export default function PromptDocument({
       }
     }
     if (pendingQuote) anchorOf(element, pendingQuote)?.classList.add('pending');
-  }, [comments, pendingQuote, canComment, rendered]);
+  }, [comments, pendingQuote, canComment, markdown]);
 
   useEffect(() => {
     if (!canComment) return;
@@ -211,7 +206,7 @@ export default function PromptDocument({
     }
     if (target.closest('.comment') || !document.getSelection()?.isCollapsed) return;
     const block = target.closest(BLOCKS);
-    if (block && root.current?.contains(block)) void onPassage(passageOf(block), block.getBoundingClientRect().top + window.scrollY);
+    if (block && root.current?.contains(block)) void onPassage(cap(textOf(block)), block.getBoundingClientRect().top + window.scrollY);
   };
 
   return (
