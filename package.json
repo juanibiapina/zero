@@ -20,8 +20,8 @@
   },
   "devDependencies": {
     "@zeroapps/cli": "0.7.0",
-    "tsx": "^4.23.15",
-    "turbo": "^2.11.14"
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17"
   },
   "pnpm": {
     "overrides": {

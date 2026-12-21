@@ -14,8 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@clerk/backend": "^3.38.0",
-    "@clerk/hono": "^1.0.4",
+    "@clerk/backend": "^3.40.0",
+    "@clerk/hono": "^1.0.8",
     "@zero/auth": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
     "hono": "^5.0.1",
@@ -31,7 +31,7 @@
     "cf": "^1.1.0",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vitest": "^5.1.2"
   }
 }
