@@ -67,6 +67,10 @@ const RecurrenceInput = z.object({
   ]),
 }).refine((value) => validateRecurrence(value).ok, "invalid recurrence");
 const RecordingRef = Id.describe("id of the Recording the Task came from, from recordings_list");
+const TaskText = z.string().trim().min(1).describe(
+  "The action in about 5 words, starting with a verb, like \"Pay the court bill\". The user reads it in a list on the phone. " +
+  "Put details such as ids, addresses, and amounts in the Project description, not in the Task.",
+);
 const ProjectParent = z.object({ kind: z.literal("project"), projectId: Id });
 const ParentInput = z.discriminatedUnion("kind", [ProjectParent])
   .describe("A Task's parent. Agents can set only a Project parent.");
@@ -223,7 +227,7 @@ export const todoOperations: readonly TodoOperation[] = [
     kind: "write",
     input: z.object({
       id: Id.optional(),
-      text: z.string().trim().min(1),
+      text: TaskText,
       showUpDate: PlainDate.nullable().optional().describe("Day the Task reaches Home; omit for no date"),
       parent: ParentInput.nullable().optional(),
       recordingId: RecordingRef.nullable().optional(),
@@ -249,7 +253,7 @@ export const todoOperations: readonly TodoOperation[] = [
     kind: "write",
     input: z.object({
       id: Id,
-      text: z.string().trim().min(1).optional(),
+      text: TaskText.optional(),
       showUpDate: PlainDate.nullable().optional(),
       parent: ParentInput.nullable().optional(),
       recordingId: RecordingRef.nullable().optional(),

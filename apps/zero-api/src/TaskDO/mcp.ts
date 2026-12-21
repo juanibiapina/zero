@@ -17,6 +17,7 @@ const INSTRUCTIONS =
   "Changes sync to the user's phone and web app immediately. Medicines are read-only here, and Recordings can only be marked handled; the user changes them in the Zero app. " +
   "A Task can wait for another Task, a Project, or a Waiting condition (tasks_add_blocker); Home shows only Tasks nothing blocks. " +
   "To ask the user something and get the answer later, create a Prompt with prompts_create and wait for it with prompts_wait. " +
+  "Write each Task in about 5 words naming the action, like \"Pay the court bill\"; put details in the Project description. " +
   "Read with the *_list tools before changing anything, " +
   "and refer to items by the ids they return. Dates are YYYY-MM-DD in the user's local calendar.";
 
