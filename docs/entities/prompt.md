@@ -4,7 +4,7 @@
 
 A Prompt is a question an agent asks you through Zero, which you answer later in the app. An agent planning a trip asks "Which flight?", explains that two flights fit, and suggests "The 9:40" and "The 14:05". You open the Prompt, tap one, or type your own answer, such as "Neither, wait for prices to drop". The agent reads your answer when it next checks.
 
-The question can be a whole document: an agent asking you to approve a plan writes it in Markdown, with headings, lists, tables, code, and Mermaid diagrams, and offers "Approve" and "Revise". Before you answer, you can comment on any passage or diagram, the way you would mark up a draft, and the agent reads your comments together with your answer.
+The question can be a whole document: an agent asking you to approve a plan writes it in Markdown, with headings, lists, tables, and code, and offers "Approve" and "Revise". Before you answer, you can comment on any passage, the way you would mark up a draft, and the agent reads your comments together with your answer.
 
 ## Why it is its own block
 
@@ -13,8 +13,8 @@ An agent working on its own often needs a decision only you can make, and you ar
 ## Rules
 
 - An agent writes the title, the question, and up to 6 suggested answers. A Prompt can have no suggestions.
-- The question is GitHub-flavored Markdown. A code block fenced as `mermaid` shows as a diagram. A diagram that does not parse shows as its source, with a note that it could not be drawn.
-- Until you answer, you can comment on any passage: tap a paragraph, list item, heading, table cell, code block, or diagram, or select some words. Each comment keeps the passage it is on. You can remove a comment before you answer. Answering locks the comments with the answer.
+- The question is GitHub-flavored Markdown.
+- Until you answer, you can comment on any passage: tap a paragraph, list item, heading, table cell, or code block, or select some words. Each comment keeps the passage it is on. You can remove a comment before you answer. Answering locks the comments with the answer.
 - You can always answer in your own words, also when the Prompt has suggestions.
 - A Prompt is new until you open it. Opening it on any device marks it read.
 - A Prompt takes one answer. Answering closes it, and it then shows your answer and cannot be answered again.

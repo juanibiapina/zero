@@ -116,7 +116,7 @@ const PROMPTS =
   "A Prompt is a question you put to the user in the Zero app (not an MCP prompt template). The user sees it only when they open it " +
   "in the app; nothing notifies them. They answer with text: one of your suggestions, or their own words, which are always allowed. " +
   "A Prompt without an answer means no decision was made, never consent. Before answering, the user can comment on any passage; " +
-  "comments lists them oldest first, each with quote (the passage or diagram source they commented on, as the app shows it) and text. " +
+  "comments lists them oldest first, each with quote (the passage they commented on, as the app shows it) and text. " +
   "Read the comments together with the answer: the answer may refer to them.";
 const HANDLED =
   "handledAt is when an agent marked the Prompt handled with prompts_mark_handled, or null; the user does not see it. " +
@@ -526,8 +526,7 @@ export const todoOperations: readonly TodoOperation[] = [
       id: Id.optional(),
       title: z.string().trim().min(1).describe("One line naming the question"),
       text: z.string().trim().min(1).describe(
-        "The question, with the context the user needs to answer it, in GitHub-flavored Markdown. The app renders it, and a code block " +
-        "fenced as mermaid renders as a Mermaid diagram. A diagram that does not parse shows the user its source with a note that it could not be drawn.",
+        "The question, with the context the user needs to answer it, in GitHub-flavored Markdown, which the app renders.",
       ),
       suggestions: z.array(z.string().trim().min(1)).max(6).optional(),
     }),

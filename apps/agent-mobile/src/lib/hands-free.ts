@@ -36,7 +36,7 @@ const FENCE = /^ {0,3}(```|~~~)\s*([\w-]*)[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm;
 
 export function speakable(markdown: string): string {
   return markdown
-    .replace(FENCE, (_block, _fence, lang: string) => (lang.toLowerCase() === 'mermaid' ? 'Diagram skipped.' : 'Code skipped.'))
+    .replace(FENCE, 'Code skipped.')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, 'link')

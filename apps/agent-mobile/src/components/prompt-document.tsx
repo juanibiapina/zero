@@ -1,7 +1,6 @@
 'use dom';
 
 import DOMPurify from 'dompurify';
-import mermaid from 'mermaid';
 import { useEffect, useRef, useState } from 'react';
 
 import { renderPromptMarkdown } from '@/components/prompt-markdown';
@@ -35,14 +34,13 @@ type Props = {
 };
 
 // The blocks a tap can comment on. A tap picks the innermost one.
-const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, th, td, .diagram';
+const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, th, td';
 const MAX_QUOTE = 300;
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 const cap = (text: string) => (text.length > MAX_QUOTE ? `${text.slice(0, MAX_QUOTE - 1)}…` : text);
 
 function passageOf(block: Element): string {
-  if (block instanceof HTMLElement && block.dataset.source) return cap(block.dataset.source.trim());
   return cap(squash(block.textContent ?? ''));
 }
 
@@ -53,8 +51,7 @@ function anchorOf(root: HTMLElement, quote: string): Element | null {
   if (!wanted) return null;
   let best: Element | null = null;
   for (const block of root.querySelectorAll(BLOCKS)) {
-    const source = block instanceof HTMLElement ? block.dataset.source : undefined;
-    const text = squash(source ?? block.textContent ?? '');
+    const text = squash(block.textContent ?? '');
     if (text.includes(wanted) && (!best || text.length <= squash(best.textContent ?? '').length)) best = block;
   }
   return best;
@@ -83,7 +80,7 @@ function css(colors: PromptDocumentColors, dark: boolean): string {
     .doc h2 { font-size: 20px; line-height: 26px; font-weight: 650; color: ${ink}; padding-bottom: 6px; border-bottom: 1px solid ${colors.divider}; }
     .doc h3 { font-size: 17px; line-height: 24px; font-weight: 600; }
     .doc h4, .doc h5, .doc h6 { font-size: 13px; line-height: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: ${colors.secondary}; }
-    .doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table, .doc .diagram { margin: 0 0 14px; }
+    .doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table { margin: 0 0 14px; }
     .doc ul, .doc ol { padding-left: 22px; }
     .doc li + li { margin-top: 6px; }
     .doc li > ul, .doc li > ol { margin: 6px 0 0; }
@@ -114,9 +111,6 @@ function css(colors: PromptDocumentColors, dark: boolean): string {
     .doc th { background: ${colors.surface}; font-weight: 600; }
     .doc hr { border: 0; border-top: 1px solid ${colors.divider}; margin: 20px 0; }
     .doc img { max-width: 100%; border-radius: 8px; }
-    .diagram { overflow-x: auto; text-align: center; padding: 12px; border: 1px solid ${colors.divider}; border-radius: 10px; }
-    .diagram svg { max-width: 100%; height: auto; }
-    .diagram-error { color: ${colors.secondary}; font-size: 14px; }
     .commented { background: color-mix(in srgb, ${colors.accentSoft} 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, ${colors.accentSoft} 70%, transparent); border-radius: 3px; }
     .pending { background: color-mix(in srgb, ${colors.accent} 18%, transparent); border-radius: 4px; }
     .comment { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 14px; padding: 8px 10px;
@@ -130,65 +124,21 @@ function css(colors: PromptDocumentColors, dark: boolean): string {
   `;
 }
 
-async function renderDiagrams(root: HTMLElement, dark: boolean, colors: PromptDocumentColors) {
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'strict',
-    theme: 'base',
-    themeVariables: {
-      darkMode: dark,
-      fontFamily: 'system-ui, -apple-system, Roboto, sans-serif',
-      background: colors.background,
-      primaryColor: colors.accentSoft,
-      primaryBorderColor: colors.accent,
-      primaryTextColor: colors.foreground,
-      secondaryColor: colors.surface,
-      tertiaryColor: colors.background,
-      lineColor: colors.secondary,
-      textColor: colors.foreground,
-    },
-  });
-  const fences = [...root.querySelectorAll('pre > code.language-mermaid')];
-  for (const [index, code] of fences.entries()) {
-    const source = code.textContent ?? '';
-    const diagram = document.createElement('div');
-    diagram.className = 'diagram';
-    diagram.dataset.source = source;
-    code.parentElement!.replaceWith(diagram);
-    try {
-      const { svg } = await mermaid.render(`diagram-${index}-${Date.now()}`, source);
-      diagram.innerHTML = svg;
-    } catch {
-      const pre = document.createElement('pre');
-      pre.textContent = source;
-      const note = document.createElement('p');
-      note.className = 'diagram-error';
-      note.textContent = 'This diagram could not be drawn.';
-      diagram.append(note, pre);
-    }
-  }
-}
-
-// Renders a Prompt's Markdown, Mermaid diagrams included, and lets the user pick
-// a passage to comment on: tap a block, or select words and tap Comment.
+// Renders a Prompt's Markdown and lets the user pick a passage to comment on:
+// tap a block, or select words and tap Comment.
 export default function PromptDocument({
   markdown, comments, pendingQuote, canComment, dark, colors, onPassage, onRemoveComment, onOpenLink,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const palette = useRef(colors);
-  useEffect(() => { palette.current = colors; });
   const [rendered, setRendered] = useState(0);
   const [selection, setSelection] = useState<{ quote: string; at: number; top: number; left: number } | null>(null);
 
   useEffect(() => {
     const element = root.current;
     if (!element) return;
-    let cancelled = false;
     element.innerHTML = DOMPurify.sanitize(renderPromptMarkdown(markdown));
-    void renderDiagrams(element, dark, palette.current).then(() => { if (!cancelled) setRendered((count) => count + 1); });
     setRendered((count) => count + 1);
-    return () => { cancelled = true; };
-  }, [markdown, dark]);
+  }, [markdown]);
 
   useEffect(() => {
     const element = root.current;

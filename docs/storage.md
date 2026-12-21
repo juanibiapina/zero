@@ -180,9 +180,9 @@ Deleting a Prompt removes its row with `delRow`. An answer written offline after
 
 `prompts_wait` runs inside `TaskDO` and listens to the Prompt's row on the same store that client sync merges into, so an answer that syncs in ends the wait at once.
 
-The user's comments live on the same row, one cell per comment named `comment:<id>`, each a JSON value `{ quote, text, createdAt }`. One cell per comment lets comments written on two devices merge, and `delRow` takes them with the Prompt; a comment written offline after the delete leaves a row with no title, which stays hidden. `quote` is the passage the user picked, as the app showed it: the text of a tapped block or of selected words with whitespace collapsed, or a diagram's Mermaid source, at most 300 characters. The model refuses new comments and removals once the Prompt has an answer.
+The user's comments live on the same row, one cell per comment named `comment:<id>`, each a JSON value `{ quote, text, createdAt }`. One cell per comment lets comments written on two devices merge, and `delRow` takes them with the Prompt; a comment written offline after the delete leaves a row with no title, which stays hidden. `quote` is the passage the user picked, as the app showed it: the text of a tapped block or of selected words with whitespace collapsed, at most 300 characters. The model refuses new comments and removals once the Prompt has an answer.
 
-`text` is Markdown. The phone renders it in a WebView (an Expo DOM component) with `markdown-it`, `DOMPurify`, and Mermaid. A diagram Mermaid cannot draw shows as its source with a note that it could not be drawn.
+`text` is Markdown. The phone renders it in a WebView (an Expo DOM component) with `markdown-it` and `DOMPurify`.
 
 ## Shopping item storage
 

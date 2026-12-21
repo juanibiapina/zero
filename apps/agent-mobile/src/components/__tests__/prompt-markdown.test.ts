@@ -10,7 +10,7 @@ describe('renderPromptMarkdown', () => {
     expect(html).not.toContain('**');
   });
 
-  it('highlights code blocks and leaves diagrams for Mermaid', () => {
+  it('highlights known languages and leaves other code blocks as plain text', () => {
     const html = renderPromptMarkdown('```ts\nconst a = "x";\n```\n\n```mermaid\nflowchart LR\n  A --> B\n```');
     expect(html).toContain('<span class="hljs-keyword">const</span>');
     expect(html).toContain('<pre><code class="language-mermaid">flowchart LR\n  A --&gt; B\n</code></pre>');

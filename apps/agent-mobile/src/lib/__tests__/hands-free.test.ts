@@ -247,7 +247,7 @@ describe('Hands-free', () => {
 });
 
 describe('speakable', () => {
-  it('reads Markdown as plain sentences and skips code and diagrams', () => {
+  it('reads Markdown as plain sentences and skips code blocks', () => {
     expect(speakable([
       '## Options',
       '- **Fast**: see [the docs](https://example.com) or https://example.com/x',
@@ -260,6 +260,6 @@ describe('speakable', () => {
       '```ts',
       'const a = 1;',
       '```',
-    ].join('\n'))).toBe('Options\nFast: see the docs or link\nUse zero vault\nDiagram skipped.\nCode skipped.');
+    ].join('\n'))).toBe('Options\nFast: see the docs or link\nUse zero vault\nCode skipped.\nCode skipped.');
   });
 });

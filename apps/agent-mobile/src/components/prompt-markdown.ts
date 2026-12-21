@@ -6,7 +6,7 @@ const markdown = new MarkdownIt({
   linkify: true,
   highlight: (code, info) => {
     const language = info.trim().split(/\s+/)[0];
-    if (!language || language === 'mermaid' || !hljs.getLanguage(language)) return '';
+    if (!language || !hljs.getLanguage(language)) return '';
     return hljs.highlight(code, { language, ignoreIllegals: true }).value;
   },
 });
