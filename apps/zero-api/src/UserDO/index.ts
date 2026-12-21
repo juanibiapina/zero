@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { createDb, eq, migrate, type Database } from "do-orm";
+import { localDayInZone } from "../dates";
+import { DEFAULT_TIMEZONE } from "../timezone";
 import { migrations } from "./db/migrations";
 import { userSettings } from "./db/schema";
 import type { Env } from "../types";
@@ -32,6 +34,12 @@ export class UserDO extends DurableObject<Env> {
     this.db.insert(userSettings, { createdAt: new Date().toISOString() });
     const seeded = this.db.get(userSettings)!;
     return { createdAt: seeded.createdAt ?? null, timezone: seeded.timezone ?? null, isNewUser: true };
+  }
+
+  // The user's local day (YYYY-MM-DD). Computed here so building the date
+  // formatter costs Durable Object CPU instead of the Worker's request CPU.
+  today(): string {
+    return localDayInZone(new Date(), this.getSettings().timezone ?? DEFAULT_TIMEZONE);
   }
 
   updateSettings(patch: { timezone?: string }): void {
