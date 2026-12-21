@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { MedicineModel } from "../medicines/model";
 import { projectDisplayStatus } from "../projects/derive";
-import { mermaidDiagrams } from "../prompts/diagrams";
 import {
   PromptModel, isPromptHandled, promptChangedAfterHandling, promptStatus, type Prompt, type PromptResult,
 } from "../prompts/model";
@@ -21,8 +20,6 @@ export type OperationContext = {
   now: () => Date;
   today: string;
   newId: () => string;
-  // Returns why a Mermaid diagram does not parse, or null when it does.
-  checkDiagram: (source: string) => Promise<string | null>;
 };
 
 export type OperationOutcome =
@@ -141,15 +138,6 @@ const fromPrompt = (result: PromptResult<Prompt>): OperationOutcome => result.ok
   ? { ok: true, changed: result.changed, value: promptView(result.value) }
   : { ok: false, error: result.conflict };
 const MAX_WAIT_SECONDS = 50;
-
-async function diagramProblem(ctx: OperationContext, markdown: string): Promise<string | null> {
-  const diagrams = mermaidDiagrams(markdown);
-  for (const [index, source] of diagrams.entries()) {
-    const problem = await ctx.checkDiagram(source);
-    if (problem) return `invalid-diagram: Mermaid diagram ${index + 1} of ${diagrams.length} does not parse. ${problem}`;
-  }
-  return null;
-}
 
 function waitForAnswer(ctx: OperationContext, id: string, timeoutSeconds: number): Promise<OperationOutcome> {
   const model = prompts(ctx);
@@ -539,19 +527,15 @@ export const todoOperations: readonly TodoOperation[] = [
       title: z.string().trim().min(1).describe("One line naming the question"),
       text: z.string().trim().min(1).describe(
         "The question, with the context the user needs to answer it, in GitHub-flavored Markdown. The app renders it, and a code block " +
-        "fenced as mermaid renders as a Mermaid diagram. A diagram that does not parse fails the call with invalid-diagram and the parser's message.",
+        "fenced as mermaid renders as a Mermaid diagram. A diagram that does not parse shows the user its source with a note that it could not be drawn.",
       ),
       suggestions: z.array(z.string().trim().min(1)).max(6).optional(),
     }),
-    run: async (ctx, input) => {
-      const problem = await diagramProblem(ctx, input.text);
-      if (problem) return { ok: false, error: problem };
-      return fromPrompt(prompts(ctx).create(input.id ?? ctx.newId(), {
-        title: input.title,
-        text: input.text,
-        suggestions: input.suggestions ?? [],
-      }));
-    },
+    run: (ctx, input) => fromPrompt(prompts(ctx).create(input.id ?? ctx.newId(), {
+      title: input.title,
+      text: input.text,
+      suggestions: input.suggestions ?? [],
+    })),
   }),
   define({
     name: "prompts_wait",

@@ -199,7 +199,7 @@ importers:
         version: 10.1.0(@cloudflare/workers-types@5.20260801.1)
       uniwind:
         specifier: ^1.14.1
-        version: 1.14.1(@expo/metro-config@58.0.21(bufferutil@4.1.0)(expo@58.0.23)(typescript@6.0.3)(utf-8-validate@5.0.10))(metro-cache@0.87.3)(metro-transform-worker@0.87.3)(metro@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)(tailwindcss@4.3.5)
+        version: 1.14.1(@expo/metro-config@58.0.21(bufferutil@4.1.0)(expo@58.0.23)(typescript@6.0.3)(utf-8-validate@5.0.10))(metro-cache@0.87.3)(metro-transform-worker@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(metro@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)(tailwindcss@4.3.5)
     devDependencies:
       '@babel/plugin-transform-react-jsx':
         specifier: ^7.29.17
@@ -273,9 +273,6 @@ importers:
       hono:
         specifier: ^5.0.1
         version: 5.0.3
-      mermaid:
-        specifier: ^12.4.1
-        version: 12.4.1
       tinybase:
         specifier: 10.1.0
         version: 10.1.0(@cloudflare/workers-types@5.20260801.1)
@@ -705,9 +702,6 @@ importers:
       fractional-indexing:
         specifier: ^4.0.0
         version: 4.0.0
-      marked:
-        specifier: ^18.4.1
-        version: 18.4.2
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -8685,11 +8679,6 @@ packages:
 
   marked@16.4.2:
     resolution: {integrity: sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==}
-    engines: {node: '>= 20'}
-    hasBin: true
-
-  marked@18.4.2:
-    resolution: {integrity: sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -20215,8 +20204,6 @@ snapshots:
 
   marked@16.4.2: {}
 
-  marked@18.4.2: {}
-
   math-intrinsics@1.1.0: {}
 
   mdast-util-directive@3.2.1:
@@ -23084,7 +23071,7 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
-  uniwind@1.14.1(@expo/metro-config@58.0.21(bufferutil@4.1.0)(expo@58.0.23)(typescript@6.0.3)(utf-8-validate@5.0.10))(metro-cache@0.87.3)(metro-transform-worker@0.87.3)(metro@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)(tailwindcss@4.3.5):
+  uniwind@1.14.1(@expo/metro-config@58.0.21(bufferutil@4.1.0)(expo@58.0.23)(typescript@6.0.3)(utf-8-validate@5.0.10))(metro-cache@0.87.3)(metro-transform-worker@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(metro@0.87.3(bufferutil@4.1.0)(utf-8-validate@5.0.10))(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)(tailwindcss@4.3.5):
     dependencies:
       '@tailwindcss/node': 4.3.3
       '@tailwindcss/oxide': 4.3.3

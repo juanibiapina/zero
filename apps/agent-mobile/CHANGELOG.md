@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-21: A Prompt can now arrive with a diagram that cannot be drawn. It shows as its text under "This diagram could not be drawn.", and you can still tap it to comment.
+
 - 2026-12-10: Adding a task to a project from Home no longer shows "Filed to project" when the task stays on Home.
 
 - 2026-12-10: Remove the Next group from Projects. A project is Active unless it is waiting on something or comes after another project, and dating a task no longer changes a project's status.

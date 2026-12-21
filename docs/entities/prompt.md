@@ -13,7 +13,7 @@ An agent working on its own often needs a decision only you can make, and you ar
 ## Rules
 
 - An agent writes the title, the question, and up to 6 suggested answers. A Prompt can have no suggestions.
-- The question is GitHub-flavored Markdown. A code block fenced as `mermaid` shows as a diagram. An agent cannot create a Prompt whose diagram does not parse; it gets the parser's message back and fixes the diagram.
+- The question is GitHub-flavored Markdown. A code block fenced as `mermaid` shows as a diagram. A diagram that does not parse shows as its source, with a note that it could not be drawn.
 - Until you answer, you can comment on any passage: tap a paragraph, list item, heading, table cell, code block, or diagram, or select some words. Each comment keeps the passage it is on. You can remove a comment before you answer. Answering locks the comments with the answer.
 - You can always answer in your own words, also when the Prompt has suggestions.
 - A Prompt is new until you open it. Opening it on any device marks it read.

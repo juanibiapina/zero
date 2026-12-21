@@ -18,7 +18,6 @@ import { findTodoOperation, runTodoOperation, type OperationOutcome } from "@zer
 import type { Recurrence } from "@zeroapps/recurrence";
 import type { MergeableStore } from "tinybase";
 
-import { checkMermaid } from "../prompts/mermaid";
 
 export type AddProjectAfterResult =
   | { relationship: ProjectAfter }
@@ -70,7 +69,7 @@ export class TaskDomain {
       return { ok: false, error: "Account erased" };
     }
     const outcome = await runTodoOperation(
-      { store: this.store, now: this.now, today, newId: () => crypto.randomUUID(), checkDiagram: checkMermaid },
+      { store: this.store, now: this.now, today, newId: () => crypto.randomUUID() },
       name,
       input,
     );
