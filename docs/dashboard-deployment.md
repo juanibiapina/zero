@@ -25,10 +25,8 @@ Build and deploy commands are in AGENTS.md (Deployment).
 
 ## Retired infrastructure
 
-ZeroErrors is retired: the old `zeroerrors-api` Worker first, then the Errors
-product in `zeroapps-api` on 2026-12-21, whose `ErrorsDO` class is declared
-deleted in `cloudflare.config.ts`. Server errors go to PostHog; see
-`docs/error-reporting.md`.
+ZeroErrors was removed on 2026-12-21, with its `ErrorsDO` namespace and stored
+issues. Server errors go to PostHog; see `docs/error-reporting.md`.
 
 `vault.apps.juanibiapina.dev` is retired. Use `@zeroapps/cli` (command `zero`),
 which defaults to the `api.zeroapps.dev` origin and appends `/vault/v1` itself.

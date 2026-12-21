@@ -35,8 +35,6 @@ export default defineConfig({
     exports: {
       OrgDO: exports.durableObject({ storage: "sqlite" }),
       ProjectVaultDO: exports.durableObject({ storage: "sqlite" }),
-      // ZeroErrors was removed; this deletes the class and its stored issues.
-      ErrorsDO: exports.durableObject({ state: "deleted" }),
     },
   },
 });
