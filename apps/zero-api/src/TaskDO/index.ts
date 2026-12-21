@@ -18,7 +18,7 @@ import {
   type WaitingCondition,
 } from "./domain";
 import type { SetTranscriptResult } from "@zero/agent-core";
-import { reportError } from "../reporting/zero-errors";
+import { reportError } from "../reporting/posthog";
 import { openaiTranscriber } from "../transcription/openai";
 import { createTranscriptionQueue } from "../transcription/queue";
 

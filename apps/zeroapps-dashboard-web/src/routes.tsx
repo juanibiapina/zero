@@ -7,19 +7,16 @@ import {
   type AccountNav,
   type NavItem,
 } from "@zero/ui";
-import { Bug, FolderOpen, Key, Shield, ListChecks } from "lucide-react";
+import { FolderOpen, Key, Shield } from "lucide-react";
 import App from "./App";
 import ProjectsPage from "./products/vault/pages/ProjectsPage";
 import EnvironmentsPage from "./products/vault/pages/EnvironmentsPage";
 import SecretsPage from "./products/vault/pages/SecretsPage";
 import KeysPage from "./account/pages/KeysPage";
-import IssuesPage from "./products/errors/pages/IssuesPage";
-import IssueDetailPage from "./products/errors/pages/IssueDetailPage";
 
 const vaultNav: NavItem[] = [
   { to: "/vault/projects", label: "Projects", icon: FolderOpen },
 ];
-const errorsNav: NavItem[] = [{ to: "/errors/issues", label: "Issues", icon: ListChecks }];
 
 /** Shown on every shell: keys are organization-scoped, not owned by a product. */
 const accountNav: AccountNav = {
@@ -40,15 +37,6 @@ export const routes: RouteObject[] = [
           { path: "projects", element: <ProjectsPage /> },
           { path: "projects/:project", element: <EnvironmentsPage /> },
           { path: "projects/:project/:env", element: <SecretsPage /> },
-        ],
-      },
-      {
-        path: "errors",
-        element: <AppLayout brand={{ name: "Zero", icon: Bug, to: "/errors/issues" }} navItems={errorsNav} accountNav={accountNav} afterOrgUrl="/errors/issues" products={getProducts()} currentProductId="errors" />,
-        children: [
-          { index: true, element: <Navigate to="issues" replace /> },
-          { path: "issues", element: <IssuesPage /> },
-          { path: "issues/:id", element: <IssueDetailPage /> },
         ],
       },
       {

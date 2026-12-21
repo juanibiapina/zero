@@ -206,8 +206,7 @@ export function unbindContext(config: Config, dir: string): boolean {
 
 /**
  * Canonical public API origin when no flag/context/env overrides it. It is
- * product-neutral on purpose: each client appends its own product prefix
- * (`/vault/v1`, `/errors/v1`), so one base URL serves the whole CLI. A value
+ * a bare origin: the client appends its own product prefix (`/vault/v1`). A value
  * carrying a `/vault` suffix is passed through verbatim — the CLI does not
  * rewrite it — and will produce 404s.
  */

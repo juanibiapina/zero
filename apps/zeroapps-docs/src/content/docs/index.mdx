@@ -1,21 +1,15 @@
 ---
 title: Zero Docs
-description: Getting started with ZeroVault (secrets) and ZeroErrors (error tracking).
+description: Getting started with ZeroVault, secrets for your apps.
 ---
 
-Zero is two products that share one account and one API key.
-
-- **ZeroVault** stores secrets for your apps, organized by project and
-  environment, and serves them to any process, CI job, or platform over an API and
-  a CLI.
-- **ZeroErrors** collects error reports from your apps and groups them into issues
-  you can browse and resolve.
+**ZeroVault** stores secrets for your apps, organized by project and environment,
+and serves them to any process, CI job, or platform over an API and a CLI.
 
 ## One account, one key
 
-Sign in at [dash.zeroapps.dev](https://dash.zeroapps.dev). A single API key
-(`zv_…`) authorizes both products: the same key reads and writes secrets under
-`/vault/v1/*` and reports errors under `/errors/v1/*` on the public API at
+Sign in at [dash.zeroapps.dev](https://dash.zeroapps.dev). An API key (`zv_…`)
+reads and writes secrets under `/vault/v1/*` on the public API at
 `api.zeroapps.dev`.
 
 Keys are managed in one place, under **API keys** in the dashboard sidebar. See
@@ -25,5 +19,3 @@ Keys are managed in one place, under **API keys** in the dashboard sidebar. See
 
 - **[Start with ZeroVault](/vault/getting-started/):** create a project, store a
   secret, and get an API key.
-- **[Start with ZeroErrors](/errors/getting-started/):** send your first error
-  and see it grouped into an issue.

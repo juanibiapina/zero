@@ -1,6 +1,8 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+const POSTHOG_PROJECT_TOKEN = "phc_ob5U9VaLGCNdQaJaQUKcYpk32xqCi5VLzctiHaPvviak";
+
 export default defineConfig({
   worker: {
     name: "zero-api",
@@ -22,7 +24,10 @@ export default defineConfig({
       ENVIRONMENT: bindings.secret(),
       OPENAI_API_KEY: bindings.secret(),
       TYPESAFE_API_KEY: bindings.secret(),
-      ZERO_API_KEY: bindings.secret(),
+      // Error tracking. A PostHog project token can only write events, so it is
+      // public config rather than a secret.
+      POSTHOG_HOST: bindings.text("https://eu.i.posthog.com"),
+      POSTHOG_PROJECT_TOKEN: bindings.text(POSTHOG_PROJECT_TOKEN),
       ANALYTICS: bindings.analyticsEngineDataset({ name: "zero-events" }),
       USER_DO: bindings.durableObject({ worker: "zero-api", exportName: "UserDO" }),
       TASK_DO: bindings.durableObject({ worker: "zero-api", exportName: "TaskDO" }),

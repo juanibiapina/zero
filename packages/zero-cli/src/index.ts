@@ -5,9 +5,8 @@
  * Zero CLI — `zero`
  * ============================================================================
  *
- * One command line for the whole Zero suite: `zero vault ...` for ZeroVault
- * secrets, `zero errors ...` for ZeroErrors issues, and `zero keys` for the
- * org-scoped API key that authorizes both.
+ * One command line for Zero: `zero vault ...` for ZeroVault secrets and
+ * `zero keys` for the org-scoped API key that authorizes it.
  *
  * Auth (first match wins): --api-key flag > context bound to the current
  * directory (see `zero context`; an API key or a browser sign-in) >
@@ -25,7 +24,6 @@ import type { ResolvedAuth } from "./config.js";
 import * as ciCommands from "./commands/ci.js";
 import * as contextCommands from "./commands/context.js";
 import * as loginCommands from "./commands/login.js";
-import * as errorsCommands from "./commands/errors.js";
 import * as keysCommands from "./commands/keys.js";
 import * as vaultCommands from "./commands/vault.js";
 
@@ -50,7 +48,7 @@ const program = new Command();
 
 program
   .name("zero")
-  .description("Zero CLI — ZeroVault secrets and ZeroErrors issues")
+  .description("Zero CLI — ZeroVault secrets")
   .version(version)
   .option("--api-key <key>", "API key (overrides env and context)")
   .option("--base-url <url>", "API base URL (overrides env and context)");
@@ -76,7 +74,6 @@ ciCommands.register(program);
 contextCommands.register(program);
 keysCommands.register(program);
 vaultCommands.register(program);
-errorsCommands.register(program);
 
 /**
  * Exit codes, per the Unix convention the docs promise:

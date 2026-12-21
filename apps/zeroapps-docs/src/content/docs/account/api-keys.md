@@ -1,11 +1,10 @@
 ---
 title: API keys
-description: Create, use, and rotate the organization-scoped key that authorizes every Zero product.
+description: Create, use, and rotate the organization-scoped key that authorizes ZeroVault.
 ---
 
-An API key (`zv_…`) is how your code proves who it is. One key authorizes every
-Zero product: it reads and writes secrets under `/vault/v1/*` and sends error
-reports under `/errors/v1/*` on the public API at `api.zeroapps.dev`.
+An API key (`zv_…`) is how your code proves who it is. It reads and writes
+secrets under `/vault/v1/*` on the public API at `api.zeroapps.dev`.
 
 Keys are **organization-scoped**. A key reaches every project and environment in
 the organization it was created in, and it keeps working when you add projects.
@@ -13,8 +12,7 @@ It is not tied to your user account, so it survives you switching machines. If
 you belong to more than one organization, the key you create belongs to the one
 that is active in the switcher at the top right.
 
-Treat a key like a password. Anyone holding it can read your secrets and write
-error reports.
+Treat a key like a password. Anyone holding it can read your secrets.
 
 You may not need a key. On your own machine, `zero login` signs the CLI in with
 your browser, and `zero login --context <name>` gives one project directory its
@@ -54,8 +52,6 @@ From there:
 
 - [Load secrets](/vault/loading-secrets/) into a process or CI job with the
   `zero` CLI.
-- [Send an error report](/errors/getting-started/) to the ZeroErrors ingest
-  endpoint.
 - [Use the CLI](/cli/overview/), which also accepts `--api-key` or a
   directory-bound context instead of the environment variable.
 

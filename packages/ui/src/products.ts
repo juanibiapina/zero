@@ -1,6 +1,6 @@
-import { Shield, Bug, type LucideIcon } from "lucide-react";
+import { Shield, type LucideIcon } from "lucide-react";
 
-export type ProductId = "vault" | "errors";
+export type ProductId = "vault";
 
 export interface ProductLink {
   id: ProductId;
@@ -14,6 +14,5 @@ export interface ProductLink {
 export function getProducts(): ProductLink[] {
   return [
     { id: "vault", label: "Vault", icon: Shield, href: "/vault" },
-    { id: "errors", label: "Errors", icon: Bug, href: "/errors" },
   ];
 }

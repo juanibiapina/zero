@@ -27,7 +27,7 @@ Route the entry by product:
 - **Todo app server (`apps/zero-api`):** it has no surface of its own, so a
   user-visible change goes in the changelog of the app where users see it
   (mobile, web, or both).
-- **ZeroVault / ZeroErrors / console:** changes to `apps/zeroapps-api`,
+- **ZeroVault / console:** changes to `apps/zeroapps-api`,
   `apps/zeroapps-dashboard-web`, or shared console UI go in the root `CHANGELOG.md`.
 - **Mobile todo app (`apps/agent-mobile`):** user-facing changes go in
   `apps/agent-mobile/CHANGELOG.md`.
@@ -42,7 +42,7 @@ today; it is the console's human-readable changelog.
 
 ## Agent Skills
 
-User-facing agent skills for ZeroVault and ZeroErrors live in the public repo
+The user-facing agent skill for ZeroVault lives in the public repo
 [`juanibiapina/zero-skills`](https://github.com/juanibiapina/zero-skills), which
 is their **source of truth** (installable via `npx skills add
 juanibiapina/zero-skills`). Those skills promise live product behavior, so any
@@ -67,7 +67,7 @@ and its folder is `apps/<Worker name>`.
 
 - `zero-api` (todo API) — build `pnpm turbo run build --filter=@zero/api`, deploy `pnpm -F @zero/api run deploy`
 - `zero-web` (todo web app, `zero.juanibiapina.dev`) — build `pnpm turbo run build --filter=@zero/web`, deploy `pnpm -F @zero/web run deploy`. A second `tinybase` copy in `pnpm-lock.yaml` breaks the replica tests: declaring `wrangler` in `@zero/web` once did it through a `utf-8-validate` peer variant, so check that the lockfile keeps its two `tinybase@10.1.0` entries after changing `@zero/web`'s dev dependencies, `cf` included.
-- `zeroapps-api` (Vault + Errors API) — build `pnpm turbo run build --filter=@zeroapps/api`, deploy `pnpm -F @zeroapps/api run deploy`
+- `zeroapps-api` (Vault API) — build `pnpm turbo run build --filter=@zeroapps/api`, deploy `pnpm -F @zeroapps/api run deploy`
 - `zeroapps-dashboard-web` (dashboard SPA, `dash.zeroapps.dev`) — build `pnpm turbo run build --filter=@zeroapps/dashboard-web`, deploy `pnpm -F @zeroapps/dashboard-web run deploy`
 - `zeroapps-landing` (landing site, `zeroapps.dev`) — build `pnpm -F @zeroapps/landing run build`, deploy `pnpm -F @zeroapps/landing run deploy`
 - `zeroapps-docs` (docs site, `docs.zeroapps.dev`) — build `pnpm -F @zeroapps/docs run build`, deploy `pnpm -F @zeroapps/docs run deploy`
@@ -148,8 +148,8 @@ Per-Worker **include** paths (exclude list is empty for every Worker):
 
 - **zero-api:** `apps/zero-api/*`, `packages/agent-core/*`, `packages/recurrence/*`, `packages/emoji-suggest/*`, `packages/typesafe/*`
 - **zero-web:** `apps/zero-web/*`, `packages/agent-core/*`, `packages/recurrence/*`
-- **zeroapps-api:** `apps/zeroapps-api/*`, `packages/auth/*`, `packages/vault-core/*`, `packages/errors-core/*`
-- **zeroapps-dashboard-web:** `apps/zeroapps-dashboard-web/*`, `packages/ui/*`, `packages/vault-core/*`, `packages/errors-core/*`, `packages/auth/*`
+- **zeroapps-api:** `apps/zeroapps-api/*`, `packages/auth/*`, `packages/vault-core/*`
+- **zeroapps-dashboard-web:** `apps/zeroapps-dashboard-web/*`, `packages/ui/*`, `packages/vault-core/*`, `packages/auth/*`
 - **zeroapps-landing:** `apps/zeroapps-landing/*`
 - **zeroapps-docs:** `apps/zeroapps-docs/*`
 - **zeroapps-emoji:** `apps/zeroapps-emoji/*`, `packages/emoji-suggest/*`, `packages/typesafe/*`
@@ -215,13 +215,13 @@ Packages:
 - **Mobile:** `apps/agent-mobile` (`@zero/agent-mobile`) — Expo (React Native) app. Signs in with Clerk against the **same Clerk instance as web** (one account across web and mobile). Routine releases publish compatible JavaScript and assets to the EAS `preview` channel after green `main` CI. Native fingerprint changes use a preview APK built **locally by default** on `mini` with a Nix dev shell; use an EAS cloud build only when explicitly asked. Publish the APK to a dedicated Google Drive folder and replace the previous APK. See `docs/mobile-releases.md` for the release process and `apps/agent-mobile/README.md` for the local build toolchain. A todo app (the Todoist replacement, intended to become the main surface) is being built on this app plus `apps/zero-api`; its vision, decisions, and build order live in `docs/todo-app.md` — read and update it when working on todos.
 - **Todo REST API and CLI:** `zero-api` serves `/api/v1` for clients outside the apps, and `packages/todo-cli` (`@zero/todo-cli`, command `zero-todo`) calls it. It has no releases; dotfiles builds it from source. See `docs/todo-api.md`.
 - **Shared app code:** `packages/agent-core` (`@zero/agent-core`) — the platform-agnostic todo, medicine and night routine models and the TaskDO replica, imported by `apps/agent-mobile`, `apps/zero-api` and `apps/zero-web`
-- **Dashboard API Worker:** `apps/zeroapps-api` (`@zeroapps/api`, Worker `zeroapps-api`) serves the public API at `api.zeroapps.dev` and the dashboard's `/api/*` and `/ping` on `dash.zeroapps.dev` (zone routes, which take precedence over the dashboard's custom domain). It holds the Vault and Errors Durable Objects and uses `packages/errors-core` (`@zero/errors-core`). `packages/vault-core` (`@zero/vault-core`) holds the API key types the dashboard uses.
-- **Dashboard frontend:** `apps/zeroapps-dashboard-web` (`@zeroapps/dashboard-web`) is a Vite SPA served by the assets-only Worker `zeroapps-dashboard-web` on the `dash.zeroapps.dev` custom domain, with Vault at `/vault/*` and Errors at `/errors/*`. Its `/api` calls stay same-origin and reach `zeroapps-api` through the routes above.
+- **Dashboard API Worker:** `apps/zeroapps-api` (`@zeroapps/api`, Worker `zeroapps-api`) serves the public API at `api.zeroapps.dev` and the dashboard's `/api/*` and `/ping` on `dash.zeroapps.dev` (zone routes, which take precedence over the dashboard's custom domain). It holds the Vault Durable Objects. `packages/vault-core` (`@zero/vault-core`) holds the API key types the dashboard uses.
+- **Dashboard frontend:** `apps/zeroapps-dashboard-web` (`@zeroapps/dashboard-web`) is a Vite SPA served by the assets-only Worker `zeroapps-dashboard-web` on the `dash.zeroapps.dev` custom domain, with Vault at `/vault/*` and API keys at `/keys`. Its `/api` calls stay same-origin and reach `zeroapps-api` through the routes above.
 - **Landing site:** `apps/zeroapps-landing` (`@zeroapps/landing`) is a static Astro site served by the asset-only Worker `zeroapps-landing` for `zeroapps.dev`. `astro build` ships zero client JS with CSS inlined into `<head>`; unknown paths get a real 404 (`not_found_handling: 404-page`). It has no runtime secrets or API. It auto-deploys on push to `main` via its own Workers Builds connector (attached 2026-07-26).
-- **Docs site:** `apps/zeroapps-docs` (`@zeroapps/docs`) is a static Astro + Starlight site served by the asset-only Worker `zeroapps-docs` for `docs.zeroapps.dev`. It documents ZeroVault and ZeroErrors and ships per-page raw-markdown twins (bare `<page>.md`, e.g. `/vault/overview.md`) with a Copy Markdown button, plus `/llms.txt`, `/llms-full.txt`, `/llms-small.txt`. Unknown paths get a real 404 (`not_found_handling: 404-page`). Unlike landing it ships Starlight's own theme JS and a Pagefind search index (the zero-JS invariant is landing-only). The content is real and the site is indexable: no page carries a `noindex` or `nofollow` directive, `robots.txt` is `Allow: /` and declares `https://docs.zeroapps.dev/sitemap-index.xml`, and that sitemap lists exactly the HTML pages, never the `.md` twins or the `llms*.txt` files. It is submitted to Google Search Console under the `sc-domain:zeroapps.dev` property, which covers both `zeroapps.dev` and `docs.zeroapps.dev`. No runtime secrets or API. Build/deploy are package-scoped (`pnpm -F @zeroapps/docs ...`), never the whole-repo build. Auto-deploys on push to `main` via its own Workers Builds connector.
+- **Docs site:** `apps/zeroapps-docs` (`@zeroapps/docs`) is a static Astro + Starlight site served by the asset-only Worker `zeroapps-docs` for `docs.zeroapps.dev`. It documents ZeroVault and ships per-page raw-markdown twins (bare `<page>.md`, e.g. `/vault/overview.md`) with a Copy Markdown button, plus `/llms.txt`, `/llms-full.txt`, `/llms-small.txt`. Unknown paths get a real 404 (`not_found_handling: 404-page`). Unlike landing it ships Starlight's own theme JS and a Pagefind search index (the zero-JS invariant is landing-only). The content is real and the site is indexable: no page carries a `noindex` or `nofollow` directive, `robots.txt` is `Allow: /` and declares `https://docs.zeroapps.dev/sitemap-index.xml`, and that sitemap lists exactly the HTML pages, never the `.md` twins or the `llms*.txt` files. It is submitted to Google Search Console under the `sc-domain:zeroapps.dev` property, which covers both `zeroapps.dev` and `docs.zeroapps.dev`. No runtime secrets or API. Build/deploy are package-scoped (`pnpm -F @zeroapps/docs ...`), never the whole-repo build. Auto-deploys on push to `main` via its own Workers Builds connector.
 - **Emoji suggester:** `packages/emoji-suggest` (`@zeroapps/emoji-suggest`) suggests emoji for a short text with TypeSafe's Jev. `zero-api` uses it for Project icons; `apps/zeroapps-emoji` (`@zeroapps/emoji`, Worker `zeroapps-emoji`) serves it publicly at `emoji.zeroapps.dev` with no sign-in, behind a 7-day cache and per-IP and global rate limits. See `packages/emoji-suggest/README.md`.
 - **TypeSafe connection:** `packages/typesafe` (`@zeroapps/typesafe`) holds the `Decide` port and the `typesafeDecide` adapter for Jev. Project suggestion and `@zeroapps/emoji-suggest` use it.
-- **Shared dashboard packages:** `packages/auth` (`@zero/auth`), `packages/ui` (`@zero/ui`), and the published `@zeroapps/cli` (`packages/zero-cli`), whose command is `zero`: `zero vault ...` for secrets, `zero errors ...` for issues, `zero keys` for the org-scoped key both products accept. It replaced `zv` outright, with no alias and no config or env-var migration.
+- **Shared dashboard packages:** `packages/auth` (`@zero/auth`), `packages/ui` (`@zero/ui`), and the published `@zeroapps/cli` (`packages/zero-cli`), whose command is `zero`: `zero vault ...` for secrets and `zero keys` for the org-scoped API key. It replaced `zv` outright, with no alias and no config or env-var migration.
 
 The dashboard uses one Clerk instance whose primary domain is `zeroapps.dev`, with the dashboard on `dash.zeroapps.dev`. The agent is a separate Clerk instance. See `docs/console-auth.md`.
 
@@ -243,10 +243,9 @@ The worker follows a layered architecture: Entry Point → App → Routes → Du
 
 ## Production Logs
 
-Failures the user felt, or that lost work, are also reported as ZeroErrors
-issues in project `zero-agent` (`dash.zeroapps.dev/errors`). See
-`docs/error-reporting.md` for what reports, at which level, and why Durable
-Object resets never do.
+Failures the user felt, or that lost work, are also reported to PostHog error
+tracking. See `docs/error-reporting.md` for what reports and why Durable Object
+resets never do.
 
 ```bash
 gob add pnpm --dir apps/zero-api exec cf observability tail --worker zero-api
@@ -296,7 +295,7 @@ Then start the dev server again with `pnpm turbo dev`.
 
 ## Secrets
 
-When you need to manage secrets (environment variables, API keys, etc.), refer to `docs/secrets.md` for instructions on how to use ZeroVault. No secret is written to disk: `zero vault run -p <project> -e <env> -- <command>` gives a command its secrets, and `--mount <path>` serves them through a named pipe for tools that read a dotenv file (the Cloudflare Vite plugin reading `.dev.vars`). The CLI runs via `pnpm dlx @zeroapps/cli@0.7.0` and needs only the `ZERO_API_KEY` env var; `ZERO_API_URL` is optional and defaults to `https://api.zeroapps.dev` (set it only to target another instance). It is a bare origin: the CLI appends `/vault/v1` or `/errors/v1` itself, so a `/vault` suffix left over from the `zv` era produces 404s.
+When you need to manage secrets (environment variables, API keys, etc.), refer to `docs/secrets.md` for instructions on how to use ZeroVault. No secret is written to disk: `zero vault run -p <project> -e <env> -- <command>` gives a command its secrets, and `--mount <path>` serves them through a named pipe for tools that read a dotenv file (the Cloudflare Vite plugin reading `.dev.vars`). The CLI runs via `pnpm dlx @zeroapps/cli@0.7.0` and needs only the `ZERO_API_KEY` env var; `ZERO_API_URL` is optional and defaults to `https://api.zeroapps.dev` (set it only to target another instance). It is a bare origin: the CLI appends `/vault/v1` itself, so a `/vault` suffix left over from the `zv` era produces 404s.
 
 ZeroVault projects (each with `development` and `production` environments):
 - `zero-api` — Worker backend secrets

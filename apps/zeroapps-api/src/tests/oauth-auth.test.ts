@@ -1,5 +1,5 @@
 /**
- * The `/{product}/v1` surface accepts a Clerk OAuth token (what `zero login`
+ * The `/vault/v1` surface accepts a Clerk OAuth token (what `zero login`
  * stores) exactly where it accepts a `zv_` key.
  *
  * The verifier is injected, so these tests never talk to Clerk and never need a
@@ -18,9 +18,9 @@ function appWith(verify: (token: string) => Promise<{ userId: string; orgId: str
   return createDashboardApp(typedEnv, { verifyOAuthToken: verify });
 }
 
-function whoami(app: ReturnType<typeof createDashboardApp>, token: string, product = "vault") {
+function whoami(app: ReturnType<typeof createDashboardApp>, token: string) {
   return app.fetch(
-    new Request(`https://localhost/${product}/v1/whoami`, {
+    new Request("https://localhost/vault/v1/whoami", {
       headers: { Authorization: `Bearer ${token}` },
     }),
     typedEnv,
@@ -32,15 +32,6 @@ describe("OAuth tokens on the /v1 surface", () => {
     const app = appWith(() => Promise.resolve({ userId: "user_oauth", orgId: "org_oauth" }));
 
     const response = await whoami(app, "oauth_token_value");
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ userId: "user_oauth", orgId: "org_oauth" });
-  });
-
-  it("authorizes errors with the same credential, so one login covers both products", async () => {
-    const app = appWith(() => Promise.resolve({ userId: "user_oauth", orgId: "org_oauth" }));
-
-    const response = await whoami(app, "oauth_token_value", "errors");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ userId: "user_oauth", orgId: "org_oauth" });

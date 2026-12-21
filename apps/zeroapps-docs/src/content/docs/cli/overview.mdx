@@ -3,12 +3,10 @@ title: Zero CLI
 description: Install the zero CLI, authenticate it, and manage API keys from your terminal.
 ---
 
-`zero` is one command line for every Zero product, published as `@zeroapps/cli`
-on npm:
+`zero` is the command line for Zero, published as `@zeroapps/cli` on npm:
 
 - `zero vault …` — [projects, environments and secrets](/vault/cli/)
-- `zero errors …` — [error reports and issues](/errors/cli/)
-- `zero keys …` — the organization-scoped API key both products accept
+- `zero keys …` — the organization-scoped API key it accepts
 
 ## Run it
 
@@ -107,7 +105,7 @@ directory on the machine. `zero whoami` prints a `Credential:` line naming which
 one answered.
 
 The API base URL defaults to `https://api.zeroapps.dev`. It is a bare origin: the
-CLI appends `/vault/v1` or `/errors/v1` itself. Override it with `--base-url` or
+CLI appends `/vault/v1` itself. Override it with `--base-url` or
 `ZERO_API_URL` only if you target a different instance, and leave off any product
 path.
 
@@ -211,4 +209,3 @@ over:
 ## Next
 
 - [Vault commands](/vault/cli/) for projects, environments and secrets.
-- [Errors commands](/errors/cli/) for reports and issues.

@@ -24,7 +24,7 @@ Organization
 - An **environment** holds a flat set of key/value secrets.
 - **Access is organization-wide.** An API key, a `zero login` sign-in, and a
   GitHub Actions OIDC token each reach every project and environment in one
-  organization. All three also work for ZeroErrors.
+  organization.
 
 ## Where things live
 

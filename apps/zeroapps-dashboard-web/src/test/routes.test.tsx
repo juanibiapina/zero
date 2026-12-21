@@ -40,12 +40,6 @@ vi.mock("@/products/vault/lib/api", () => ({
   deleteProject: vi.fn(),
 }));
 
-vi.mock("@/products/errors/lib/api", () => ({
-  listIssues: vi.fn(() => Promise.resolve({ issues: [] })),
-  getIssue: vi.fn(),
-  setIssueStatus: vi.fn(),
-}));
-
 import { routes } from "@/routes";
 
 function renderAt(path: string) {
@@ -114,19 +108,6 @@ describe("routes", () => {
     expect(within(product).getByRole("link", { name: "Projects" })).toBeInTheDocument();
   });
 
-  it("offers API keys from Errors too", async () => {
-    renderAt("/errors/issues");
-
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Account" })).toBeInTheDocument(),
-    );
-    const account = screen.getByRole("navigation", { name: "Account" });
-    expect(within(account).getByRole("link", { name: "API keys" })).toHaveAttribute(
-      "href",
-      "/keys",
-    );
-  });
-
   it("reaches API keys in one tap on the mobile strip", async () => {
     renderAt("/vault/projects");
 
@@ -155,23 +136,18 @@ describe("routes", () => {
       "page",
     );
 
-    for (const product of ["Vault", "Errors"]) {
-      const row = screen.getAllByRole("link", { name: product })[0];
-      expect(row).not.toHaveAttribute("aria-current");
-    }
+    const row = screen.getAllByRole("link", { name: "Vault" })[0];
+    expect(row).not.toHaveAttribute("aria-current");
   });
 
-  it.each([
-    ["/vault/projects", "/vault/projects"],
-    ["/errors/issues", "/errors/issues"],
-  ])("keeps the brand on %s pointing at %s", async (path, target) => {
-    renderAt(path);
+  it("keeps the brand on /vault/projects pointing at /vault/projects", async () => {
+    renderAt("/vault/projects");
 
     await waitFor(() =>
       expect(screen.getByRole("navigation", { name: "Product" })).toBeInTheDocument(),
     );
     for (const brand of screen.getAllByRole("link", { name: "Zero" })) {
-      expect(brand).toHaveAttribute("href", target);
+      expect(brand).toHaveAttribute("href", "/vault/projects");
       expect(brand.querySelector("svg")).not.toBeNull();
     }
   });

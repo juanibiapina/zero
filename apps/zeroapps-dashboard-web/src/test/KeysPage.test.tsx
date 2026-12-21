@@ -37,7 +37,6 @@ const toastSuccess = vi.mocked(toast.success);
 const toastError = vi.mocked(toast.error);
 
 const loadingSecrets = "https://docs.zeroapps.dev/vault/loading-secrets/";
-const sendingErrors = "https://docs.zeroapps.dev/errors/getting-started/";
 
 function renderPage() {
   return render(
@@ -75,7 +74,7 @@ describe("KeysPage", () => {
     listApiKeys.mockResolvedValue({ keys: [] });
   });
 
-  it("points the empty state at both products' docs", async () => {
+  it("points the empty state at the secrets docs", async () => {
     renderPage();
 
     await waitFor(() =>
@@ -85,25 +84,9 @@ describe("KeysPage", () => {
       "href",
       loadingSecrets,
     );
-    expect(screen.getByRole("link", { name: "sending errors" })).toHaveAttribute(
-      "href",
-      sendingErrors,
-    );
   });
 
-  it("says a key covers both products", async () => {
-    renderPage();
-
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          "Keys belong to your organization. One key authorizes both Vault and Errors.",
-        ),
-      ).toBeInTheDocument(),
-    );
-  });
-
-  it("reveals a new key once, with both products' docs, and clears it on Dismiss", async () => {
+  it("reveals a new key once, with the secrets docs, and clears it on Dismiss", async () => {
     renderPage();
     await waitFor(() => expect(listApiKeys).toHaveBeenCalled());
 
@@ -112,10 +95,6 @@ describe("KeysPage", () => {
     expect(screen.getByRole("link", { name: "load secrets" })).toHaveAttribute(
       "href",
       loadingSecrets,
-    );
-    expect(screen.getByRole("link", { name: "send error reports" })).toHaveAttribute(
-      "href",
-      sendingErrors,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));

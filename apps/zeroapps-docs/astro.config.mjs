@@ -27,16 +27,6 @@ export default defineConfig({
           ],
         },
         {
-          label: "ZeroErrors",
-          items: [
-            { label: "Overview", slug: "errors/overview" },
-            { label: "Getting started", slug: "errors/getting-started" },
-            { label: "Errors commands", slug: "errors/cli" },
-            { label: "Reporter", slug: "errors/reporter" },
-            { label: "Cloudflare Workers", slug: "errors/worker-integration" },
-          ],
-        },
-        {
           label: "Account",
           items: [{ label: "API keys", slug: "account/api-keys" }],
         },

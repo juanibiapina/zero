@@ -9,11 +9,7 @@ import {
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
-import { LogNotifier } from "./errors/notify/LogNotifier";
-import type { Notifier } from "./errors/notify/notifier";
-import { createErrorsRouter } from "./errors/routes/errors";
-import { createIssuesRouter } from "./errors/routes/issues";
-import { reportError } from "./reporting/zero-errors";
+import { reportError } from "./reporting/posthog";
 import { createCiTokenRoute, type GithubTokenVerifier } from "./routes/ci-token";
 import { createCiTrustsRouter } from "./routes/ci-trusts";
 import { createClerkWebhookRoute } from "./routes/clerk-webhook";
@@ -30,7 +26,6 @@ type Variables = {
 
 interface CreateDashboardAppOptions {
   testUserId?: string;
-  notifier?: Notifier;
   /**
    * Stand-in for Clerk's `/oauth/userinfo`. Tests inject it so the OAuth path
    * can be exercised without a live Clerk instance or a real login.
@@ -104,43 +99,37 @@ export const createDashboardApp = (env: Env, options: CreateDashboardAppOptions 
 
   const ciTokens = createCiTokenSigner(env.MASTER_KEY);
 
-  for (const path of ["/vault/v1/*", "/errors/v1/*"]) {
-    app.use(path, publicCors);
-    app.use(path, async (c, next) => {
-      const outcome = await authenticate(
-        { apikeys: env.APIKEYS, verifyOAuthToken, verifyCiToken: (token) => ciTokens.verify(token) },
-        c.req.header("Authorization"),
-      );
-      if (!outcome.ok) {
-        // A signed-in user whose token carries no org is the one failure a
-        // correct client hits, so it names the fix instead of saying "invalid".
-        if (outcome.reason === "no_org") {
-          return c.json(
-            { error: "Token has no organization. Run `zero login` again and select an organization." },
-            401,
-          );
-        }
-        return c.json({ error: "Invalid API key" }, 401);
+  app.use("/vault/v1/*", publicCors);
+  app.use("/vault/v1/*", async (c, next) => {
+    const outcome = await authenticate(
+      { apikeys: env.APIKEYS, verifyOAuthToken, verifyCiToken: (token) => ciTokens.verify(token) },
+      c.req.header("Authorization"),
+    );
+    if (!outcome.ok) {
+      // A signed-in user whose token carries no org is the one failure a
+      // correct client hits, so it names the fix instead of saying "invalid".
+      if (outcome.reason === "no_org") {
+        return c.json(
+          { error: "Token has no organization. Run `zero login` again and select an organization." },
+          401,
+        );
       }
-      const auth = outcome.auth;
+      return c.json({ error: "Invalid API key" }, 401);
+    }
+    const auth = outcome.auth;
 
-      c.set("userId", auth.userId);
-      c.set("orgId", auth.orgId);
-      const limiter = c.req.path.startsWith("/vault/v1/")
-        ? env.VAULT_RATE_LIMITER
-        : env.ERRORS_RATE_LIMITER;
-      const { success } = await limiter.limit({ key: auth.orgId });
-      if (!success) {
-        return c.json({ error: "Rate limit exceeded. Try again later." }, 429, {
-          "Retry-After": "60",
-        });
-      }
-      await next();
-    });
-  }
+    c.set("userId", auth.userId);
+    c.set("orgId", auth.orgId);
+    const { success } = await env.VAULT_RATE_LIMITER.limit({ key: auth.orgId });
+    if (!success) {
+      return c.json({ error: "Rate limit exceeded. Try again later." }, 429, {
+        "Retry-After": "60",
+      });
+    }
+    await next();
+  });
 
   app.get("/vault/v1/whoami", (c) => c.json({ userId: c.get("userId"), orgId: c.get("orgId") }));
-  app.get("/errors/v1/whoami", (c) => c.json({ userId: c.get("userId"), orgId: c.get("orgId") }));
 
   app.route("/", createClerkWebhookRoute());
 
@@ -167,8 +156,6 @@ export const createDashboardApp = (env: Env, options: CreateDashboardAppOptions 
   app.route("/", createProjectsRouter(env));
   app.route("/", createEnvironmentsRouter(env));
   app.route("/", createSecretsRouter(env));
-  app.route("/", createErrorsRouter(options.notifier ?? new LogNotifier()));
-  app.route("/", createIssuesRouter());
 
   return app;
 };

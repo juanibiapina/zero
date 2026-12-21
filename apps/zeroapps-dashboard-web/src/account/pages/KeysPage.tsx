@@ -20,7 +20,6 @@ import type { ApiKeyInfo } from "@zero/vault-core";
 import * as api from "@/account/lib/api";
 
 const loadingSecretsUrl = "https://docs.zeroapps.dev/vault/loading-secrets/";
-const sendingErrorsUrl = "https://docs.zeroapps.dev/errors/getting-started/";
 
 const linkClass =
   "font-medium text-foreground underline underline-offset-2 hover:text-primary";
@@ -79,7 +78,7 @@ export default function KeysPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">API keys</h1>
         <p className="text-muted-foreground">
-          Keys belong to your organization. One key authorizes both Vault and Errors.
+          Keys belong to your organization.
         </p>
       </div>
 
@@ -126,10 +125,6 @@ export default function KeysPage() {
             <a href={loadingSecretsUrl} target="_blank" rel="noreferrer" className={linkClass}>
               load secrets
             </a>
-            , or to{" "}
-            <a href={sendingErrorsUrl} target="_blank" rel="noreferrer" className={linkClass}>
-              send error reports
-            </a>
             .
           </p>
           <Button
@@ -147,14 +142,9 @@ export default function KeysPage() {
         {({ keys }) =>
           keys.length === 0 ? (
             <p className="text-muted-foreground">
-              No API keys yet. A key authorizes the <code>zero</code> CLI, your apps, and
-              error reporting. See{" "}
+              No API keys yet. A key authorizes the <code>zero</code> CLI and your apps. See{" "}
               <a href={loadingSecretsUrl} target="_blank" rel="noreferrer" className={linkClass}>
                 loading secrets
-              </a>{" "}
-              or{" "}
-              <a href={sendingErrorsUrl} target="_blank" rel="noreferrer" className={linkClass}>
-                sending errors
               </a>
               .
             </p>

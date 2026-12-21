@@ -1,9 +1,17 @@
 # Error reporting
 
-The `zero-api` Worker reports its own failures to ZeroErrors, project
-`zero-agent` (named for the retired Telegram agent).
-Read them at `https://dash.zeroapps.dev/errors`. One function does the reporting:
-`apps/zero-api/src/reporting/zero-errors.ts`.
+The `zero-api` and `zeroapps-api` Workers report their own failures to PostHog
+error tracking as `$exception` events, with the Worker name as the event's
+`distinct_id` and `service` property. Each Worker has one reporter:
+`apps/zero-api/src/reporting/posthog.ts` and
+`apps/zeroapps-api/src/reporting/posthog.ts`. Both build the payload with
+`reporting/exception-event.ts` and send it with a plain `fetch` to PostHog's
+capture API, with no SDK, to keep the bundle and per-request CPU small.
+
+Reports land in PostHog EU, organization **Zero**, project **Zero** (id 410756):
+`https://eu.posthog.com/project/410756/error_tracking`. The host and project token
+are text bindings in each Worker's `cloudflare.config.ts`. A project token can only write events, so it is public
+config, not a secret.
 
 ## What gets reported
 
@@ -20,43 +28,38 @@ Not reported, on purpose:
 
 ## Sites
 
-`context.site` names the failure. Ids (`clerk_user_id`) ride in context; no task
-content or request bodies are ever sent.
+The `site` property names the failure. Ids (`clerk_user_id`) ride along as
+properties; no task content or request bodies are ever sent.
 
-| `site` | Level | Meaning |
+| Worker | `site` | Meaning |
 |---|---|---|
-| `http` | error | An HTTP route threw. |
-| `transcription` | error | A voice note's transcription failed on every retry; its queued audio was dropped. |
-
-An issue's **level is stamped when the issue is created** and never changes. A
-message that first arrives as a `warning` stays a warning even if a later report
-of the same fingerprint says `error`.
+| both | `http` | An HTTP route threw. `path` names the route. |
+| `zero-api` | `transcription` | A voice note's transcription failed on every retry; its queued audio was dropped. |
 
 ## Durable Object resets are never reported
 
 Every deploy tears down in-flight Durable Objects with `Durable Object reset
-because its code was updated`. That is deploy noise, so the filter lives in the
-reporter itself (`isDurableObjectReset`, `src/do/retry.ts`) rather
-than at any one call site. Skipped reports log `error_report_skipped`.
+because its code was updated`. That is deploy noise, so `zero-api`'s reporter
+filters it itself (`isDurableObjectReset`, `src/do/retry.ts`) rather than at any
+one call site. Skipped reports log `error_report_skipped`.
 
 ## The `ENVIRONMENT` gate
 
-Nothing is sent unless `env.ENVIRONMENT === "production"`, so local runs, unit
-tests and the mobile e2e harness cannot write into the production issue list.
+`zero-api` sends nothing unless `env.ENVIRONMENT === "production"`, so local
+runs, unit tests and the mobile e2e harness cannot write into the production
+issue list.
 
 - Local: the `dev` script mounts `ENVIRONMENT=development` from ZeroVault
   `zero-api/development` at `apps/zero-api/.dev.vars`, for as long as
   the dev server runs.
 - Production: `ENVIRONMENT=production` lives in ZeroVault `zero-api/production`
   and reaches the Worker through `bin/sync-secrets-to-cloudflare`. It is declared
-  with `bindings.secret()` in `apps/zero-api/cloudflare.config.ts`, so a deploy without
-  it fails instead of silently going quiet. **Run the sync before deploying** a
-  change that adds it.
+  with `bindings.secret()` in `apps/zero-api/cloudflare.config.ts`, so a deploy
+  without it fails instead of silently going quiet.
 
 ## When a report does not land
 
-Ingest rejections (400, 401, 429) log `error_report_failed` with the status in
-Workers Logs. The reporter never reports its own failure — that is how a loop
-starts — and its returned promise never rejects, so it cannot disturb the path it
-was called from. ZeroErrors ingest is rate limited to 100 requests/min per org,
-shared with every other project.
+In `zero-api`, a rejected capture logs `error_report_failed` with the status in
+Workers Logs. A reporter never reports its own failure, since that is how a loop
+starts, and its returned promise never rejects, so it cannot disturb the path it
+was called from.

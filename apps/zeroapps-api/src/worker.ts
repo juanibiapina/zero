@@ -16,11 +16,7 @@ export default {
     const isDashboardRequest = isLocal || url.hostname === DASH_HOST;
 
     if (url.hostname === API_HOST) {
-      if (
-        url.pathname === "/ping" ||
-        url.pathname.startsWith("/vault/v1/") ||
-        url.pathname.startsWith("/errors/v1/")
-      ) {
+      if (url.pathname === "/ping" || url.pathname.startsWith("/vault/v1/")) {
         return app.fetch(request, env, ctx);
       }
       return notFound();

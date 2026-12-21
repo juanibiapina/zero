@@ -27,22 +27,6 @@ const responses: Record<string, unknown> = {
       { key: "A_KEY", value: "a" },
     ],
   },
-  "GET /errors/v1/issues?status=open": {
-    issues: [
-      {
-        id: "iss_1",
-        fingerprint: "f",
-        project: "web",
-        title: "boom",
-        level: "error",
-        status: "open",
-        count: 3,
-        firstSeenAt: "2026-01-01T00:00:00.000Z",
-        lastSeenAt: "2026-01-02T00:00:00.000Z",
-      },
-    ],
-  },
-  "POST /errors/v1/errors": { issueId: "iss_9", isNew: true },
   "GET /vault/v1/keys": { keys: [] },
 };
 
@@ -115,28 +99,5 @@ describe("zero keys", () => {
     await run(["keys", "list"]);
 
     expect(requests).toEqual([{ method: "GET", url: "/vault/v1/keys" }]);
-  });
-});
-
-describe("zero errors", () => {
-  it("lists issues from the errors surface", async () => {
-    const { stdout } = await run(["errors", "issues", "list", "-s", "open"]);
-
-    expect(requests).toEqual([{ method: "GET", url: "/errors/v1/issues?status=open" }]);
-    expect(stdout).toContain("iss_1");
-    expect(stdout).toContain("boom");
-  });
-
-  it("prints raw JSON with --json", async () => {
-    const { stdout } = await run(["errors", "issues", "list", "-s", "open", "--json"]);
-
-    expect((JSON.parse(stdout) as { issues: unknown[] }).issues).toHaveLength(1);
-  });
-
-  it("prints only the issue id on stdout when reporting", async () => {
-    const { stdout } = await run(["errors", "report", "-p", "web", "-m", "boom"]);
-
-    expect(requests).toEqual([{ method: "POST", url: "/errors/v1/errors" }]);
-    expect(stdout).toBe("iss_9\n");
   });
 });

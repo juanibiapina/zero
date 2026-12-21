@@ -1,8 +1,8 @@
 # Console authentication
 
 The Zero dashboard is served from `https://dash.zeroapps.dev`. Vault lives under
-`/vault/*` and Errors under `/errors/*`, so both products share one browser
-origin, Clerk session, and sign-in flow.
+`/vault/*` and API keys under `/keys`, on one browser origin, Clerk session, and
+sign-in flow.
 
 ## Clerk instances
 
@@ -57,7 +57,7 @@ Facts worth keeping (measured against the live instance, 2026-08-14):
   token immediately, which is why `apps/zeroapps-api` verifies remotely rather than
   checking the JWT locally.
 
-**Degradation mode:** `/vault/v1/*` and `/errors/v1/*` now call Clerk to verify
+**Degradation mode:** `/vault/v1/*` calls Clerk to verify
 an OAuth token (cached 60s in the `APIKEYS` KV). A Clerk outage fails requests
 made with a sign-in; requests made with a `zv_` key are unaffected, since those
 never leave the Worker.

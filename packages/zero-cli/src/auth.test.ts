@@ -46,11 +46,4 @@ describe("zero with no API key", () => {
     expect(status).toBe(1);
     expect(stderr).toContain("ZERO_API_KEY");
   });
-
-  it("fails the same way for an errors command", () => {
-    const { status, stderr } = runWithoutKey(["errors", "issues", "list"]);
-
-    expect(status).toBe(1);
-    expect(stderr).toContain("ZERO_API_KEY");
-  });
 });

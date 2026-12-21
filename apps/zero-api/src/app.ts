@@ -7,7 +7,7 @@ import { clerkMiddleware, getAuth } from "@clerk/hono";
 import { cors } from "hono/cors";
 import type { Env } from "./types";
 import { logError, fmtErr } from "./log";
-import { reportError } from "./reporting/zero-errors";
+import { reportError } from "./reporting/posthog";
 import { createClerkWebhookRoute } from "./routes/clerk-webhook";
 import { createUserSettingsRoutes } from "./routes/user-settings";
 import { createTasksRoutes } from "./routes/tasks";
@@ -25,7 +25,7 @@ type Variables = {
 export const createApp = () => {
   const app = new OpenAPIHono<{ Bindings: Env; Variables: Variables }>();
 
-  // Report uncaught request errors to ZeroErrors alongside the log line.
+  // Report uncaught request errors to PostHog alongside the log line.
   app.onError((err, c) => {
     logError("http_error", { error: fmtErr(err), path: c.req.path });
     try {

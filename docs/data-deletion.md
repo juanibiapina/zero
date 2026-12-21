@@ -44,7 +44,7 @@ The UI says the honest version of this, not "we deleted everything, everywhere".
   There is no delete API; Cloudflare stores data for three months and it ages out.
 - **Workers Logs**: lines carry `clerk_user_id`. No per-record delete; they age
   out with the retention window.
-- **ZeroErrors** (project `zero-agent`): error contexts include
-  `clerk_user_id`, never task content. Cleared by deleting the issue.
+- **PostHog error tracking**: exception events include `clerk_user_id`, never
+  task content. Cleared by deleting the events in PostHog.
 - **The Discord signup notice**: a one-off message with name and email in our
   channel. Manual.

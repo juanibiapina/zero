@@ -4,11 +4,11 @@
  * ============================================================================
  *
  * The one place that knows how a Zero API request is authenticated and how a
- * failure becomes an error. Product clients (`VaultClient`, `ErrorsClient`)
+ * failure becomes an error. Product clients (`VaultClient`)
  * are thin typed façades over this: they own paths and response shapes only.
  *
  * `baseUrl` is a product-neutral origin (e.g. `https://api.zeroapps.dev`);
- * each client passes its own prefixed path (`/vault/v1/...`, `/errors/v1/...`).
+ * each client passes its own prefixed path (`/vault/v1/...`).
  */
 
 /**

@@ -4,11 +4,11 @@
  * ============================================================================
  *
  * The suite's shared front door. A `zv_` key created in ZeroVault authorizes
- * every product (ZeroVault, ZeroErrors, ...). Keys are opaque tokens
- * (zv_<random>) validated via a KV lookup keyed by SHA-256 of the token.
+ * the API. Keys are opaque tokens (zv_<random>) validated via a KV lookup keyed
+ * by SHA-256 of the token.
  *
- * Key lifecycle (create, revoke) lives entirely in ZeroVault; other products
- * only read. This package owns the read path: hashing and validation.
+ * Key lifecycle (create, revoke) lives in ZeroVault. This package owns the read
+ * path: hashing and validation.
  */
 
 /**

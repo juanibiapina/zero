@@ -15,7 +15,6 @@
   "dependencies": {
     "@clerk/react": "^6.21.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@zero/errors-core": "workspace:*",
     "@zero/ui": "workspace:*",
     "@zero/vault-core": "workspace:*",
     "lucide-react": "^1.89.0",

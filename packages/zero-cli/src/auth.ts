@@ -20,11 +20,10 @@
  * because a runner has no browser.
  *
  * The base URL resolves the same way (--base-url > context.baseUrl >
- * ZERO_API_URL > default) and is product-neutral; each client appends its own
- * `/vault/v1` or `/errors/v1` prefix.
+ * ZERO_API_URL > default) and is a bare origin; the client appends its own
+ * `/vault/v1` prefix.
  */
 
-import { ErrorsClient } from "./clients/errors.js";
 import { VaultClient } from "./clients/vault.js";
 import {
   actionsEnvironment,
@@ -163,7 +162,3 @@ export async function getVaultClient(flags: AuthFlags): Promise<VaultClient> {
   return new VaultClient(baseUrl, apiKey);
 }
 
-export async function getErrorsClient(flags: AuthFlags): Promise<ErrorsClient> {
-  const { baseUrl, apiKey } = await requireAuth(flags);
-  return new ErrorsClient(baseUrl, apiKey);
-}

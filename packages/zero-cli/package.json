@@ -1,7 +1,7 @@
 {
   "name": "@zeroapps/cli",
   "version": "0.7.0",
-  "description": "CLI for Zero: ZeroVault secrets and ZeroErrors issues",
+  "description": "CLI for Zero: ZeroVault secrets",
   "type": "module",
   "license": "MIT",
   "repository": {

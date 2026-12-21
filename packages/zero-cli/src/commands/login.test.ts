@@ -62,9 +62,7 @@ beforeAll(async () => {
 
     const body = req.url?.startsWith("/vault/v1/projects")
       ? { projects: [] }
-      : req.url?.startsWith("/errors/v1/issues")
-        ? { issues: [] }
-        : { userId: "user_login", orgId: "org_login" };
+      : { userId: "user_login", orgId: "org_login" };
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(body));
   });
@@ -128,14 +126,6 @@ describe("a signed-in machine", () => {
     writeLogin();
 
     await run(["vault", "projects", "list"]);
-
-    expect(requests[0].auth).toBe("Bearer at_stored");
-  });
-
-  it("uses the same login for errors, so one sign-in covers both products", async () => {
-    writeLogin();
-
-    await run(["errors", "issues", "list"]);
 
     expect(requests[0].auth).toBe("Bearer at_stored");
   });
