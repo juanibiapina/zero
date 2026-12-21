@@ -19,7 +19,7 @@
     "deploy:sites": "turbo run deploy --filter=@zeroapps/landing --filter=@zeroapps/docs --filter=@zeroapps/emoji"
   },
   "devDependencies": {
-    "@zeroapps/cli": "0.7.0",
+    "@zeroapps/cli": "0.8.0",
     "tsx": "^4.23.15",
     "turbo": "^2.11.14"
   },
