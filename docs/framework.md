@@ -46,17 +46,21 @@ or apply non-trivial authorization beyond the app-level guard.
 
 **Reference:** `apps/zero-api/src/index.ts`
 
-The entry point is the Worker's default export. It creates the Hono app and
-delegates request handling to it, and re-exports the Durable Object classes
-so the Worker runtime can find them.
+The entry point is the Worker's default export. It creates the Hono app once
+per isolate and delegates request handling to it, and re-exports the Durable
+Object classes so the Worker runtime can find them. Building the app costs more
+CPU than serving a request, so never build it inside `fetch`; tests call
+`createApp()` themselves.
 
 ```typescript
 import { createApp } from "./app";
 import type { Env } from "./types";
 
+const app = createApp();
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext) {
-    return createApp().fetch(req, env, ctx);
+    return app.fetch(req, env, ctx);
   },
 };
 

@@ -1,9 +1,13 @@
 import { createApp } from "./app";
 import type { Env } from "./types";
 
+// Built once per isolate: building the router and its OpenAPI schemas costs
+// more CPU than serving a request.
+const app = createApp();
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext) {
-    return createApp().fetch(req, env, ctx);
+    return app.fetch(req, env, ctx);
   },
 };
 
