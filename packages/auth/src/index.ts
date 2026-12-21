@@ -3,7 +3,7 @@
  * Zero Auth — Shared API Key Authentication
  * ============================================================================
  *
- * The suite's shared front door. A `zv_` key created in ZeroVault authorizes
+ * The API's shared front door. A `zv_` key created in ZeroVault authorizes
  * the API. Keys are opaque tokens (zv_<random>) validated via a KV lookup keyed
  * by SHA-256 of the token.
  *
@@ -72,7 +72,7 @@ export type AuthOutcome =
   | { ok: false; reason: AuthFailure };
 
 /**
- * The suite's front door for `/{product}/v1`: one header, two credential types.
+ * The front door for `/vault/v1`: one header, two credential types.
  *
  * Routing is by prefix, not by trial: a `zv_` token is only ever a vault API
  * key and never reaches Clerk, so an unknown key cannot leak to a third party
@@ -120,7 +120,7 @@ export async function authenticate(
  * Rejects legacy v1 keys (returns null → 401).
  *
  * Takes the `APIKEYS` KVNamespace directly rather than a whole `Env`, so it
- * depends only on the binding it needs and is reusable across products.
+ * depends only on the binding it needs.
  */
 export async function validateApiKey(
   apikeys: KVNamespace,

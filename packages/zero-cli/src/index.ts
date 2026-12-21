@@ -13,7 +13,7 @@
  * ZERO_API_KEY env > GitHub Actions OIDC >
  * `zero login`. The base URL resolves the
  * same way (--base-url > context.baseUrl > ZERO_API_URL > default) and is a
- * bare origin; each client appends its own product prefix.
+ * bare origin; the client appends `/vault/v1`.
  */
 
 import { readFileSync } from "node:fs";

@@ -34,7 +34,7 @@ vi.mock("@/account/lib/api", () => ({
   revokeApiKey: vi.fn(),
 }));
 
-vi.mock("@/products/vault/lib/api", () => ({
+vi.mock("@/vault/lib/api", () => ({
   listProjects: vi.fn(() => Promise.resolve({ projects: [] })),
   createProject: vi.fn(),
   deleteProject: vi.fn(),
@@ -124,22 +124,6 @@ describe("routes", () => {
     expect(within(strip).getByRole("link", { name: "Projects" })).toBeInTheDocument();
   });
 
-  it("marks the account row current on /keys and no product row", async () => {
-    renderAt("/keys");
-
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Account" })).toBeInTheDocument(),
-    );
-    const account = screen.getByRole("navigation", { name: "Account" });
-    expect(within(account).getByRole("link", { name: "API keys" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-
-    const row = screen.getAllByRole("link", { name: "Vault" })[0];
-    expect(row).not.toHaveAttribute("aria-current");
-  });
-
   it("keeps the brand on /vault/projects pointing at /vault/projects", async () => {
     renderAt("/vault/projects");
 
@@ -152,15 +136,25 @@ describe("routes", () => {
     }
   });
 
-  it("renders the account shell's brand with no product icon", async () => {
+  it("leads back to Vault from /keys", async () => {
     renderAt("/keys");
 
     await waitFor(() =>
       expect(screen.getByRole("navigation", { name: "Account" })).toBeInTheDocument(),
     );
+    const account = screen.getByRole("navigation", { name: "Account" });
+    expect(within(account).getByRole("link", { name: "API keys" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    const product = screen.getByRole("navigation", { name: "Product" });
+    expect(within(product).getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/vault/projects",
+    );
     for (const brand of screen.getAllByRole("link", { name: "Zero" })) {
-      expect(brand).toHaveAttribute("href", "/keys");
-      expect(brand.querySelector("svg")).toBeNull();
+      expect(brand).toHaveAttribute("href", "/vault/projects");
     }
   });
 });

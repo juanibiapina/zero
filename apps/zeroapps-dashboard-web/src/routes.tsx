@@ -3,22 +3,23 @@ import {
   AppLayout,
   SignInPage,
   SignUpPage,
-  getProducts,
   type AccountNav,
   type NavItem,
 } from "@zero/ui";
 import { FolderOpen, Key, Shield } from "lucide-react";
 import App from "./App";
-import ProjectsPage from "./products/vault/pages/ProjectsPage";
-import EnvironmentsPage from "./products/vault/pages/EnvironmentsPage";
-import SecretsPage from "./products/vault/pages/SecretsPage";
+import ProjectsPage from "./vault/pages/ProjectsPage";
+import EnvironmentsPage from "./vault/pages/EnvironmentsPage";
+import SecretsPage from "./vault/pages/SecretsPage";
 import KeysPage from "./account/pages/KeysPage";
+
+const brand = { name: "Zero", icon: Shield, to: "/vault/projects" };
 
 const vaultNav: NavItem[] = [
   { to: "/vault/projects", label: "Projects", icon: FolderOpen },
 ];
 
-/** Shown on every shell: keys are organization-scoped, not owned by a product. */
+/** Shown on every shell: keys belong to the organization, not to a Vault project. */
 const accountNav: AccountNav = {
   items: [{ to: "/keys", label: "API keys", icon: Key }],
 };
@@ -31,7 +32,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Navigate to="/vault/projects" replace /> },
       {
         path: "vault",
-        element: <AppLayout brand={{ name: "Zero", icon: Shield, to: "/vault/projects" }} navItems={vaultNav} accountNav={accountNav} afterOrgUrl="/vault/projects" products={getProducts()} currentProductId="vault" />,
+        element: <AppLayout brand={brand} navItems={vaultNav} accountNav={accountNav} afterOrgUrl="/vault/projects" />,
         children: [
           { index: true, element: <Navigate to="projects" replace /> },
           { path: "projects", element: <ProjectsPage /> },
@@ -40,10 +41,8 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        // No current product, and an iconless brand: a Key mark under the word
-        // Zero would read as a third product.
         path: "keys",
-        element: <AppLayout brand={{ name: "Zero", to: "/keys" }} navItems={[]} accountNav={accountNav} afterOrgUrl="/keys" products={getProducts()} />,
+        element: <AppLayout brand={brand} navItems={vaultNav} accountNav={accountNav} afterOrgUrl="/keys" />,
         children: [{ index: true, element: <KeysPage /> }],
       },
       // Keys used to live in Vault. This sits at the root rather than inside

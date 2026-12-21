@@ -1,5 +1,5 @@
 /**
- * Shared Zero suite theme (design tokens + base layer). Apps import this after
+ * Shared Zero dashboard theme (design tokens + base layer). Apps import this after
  * `@import "tailwindcss"` and add an `@source` for this package so Tailwind
  * scans the shared component classes. See each app's index.css.
  */

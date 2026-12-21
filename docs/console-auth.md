@@ -13,8 +13,8 @@ sign-in flow.
   its keys or domains with the dashboard instance.
 
 `AuthProvider` uses relative `/sign-in` and `/sign-up` paths. Sign-in returns to
-`/vault/projects` by default, while dashboard product links stay on the same
-origin and preserve the session.
+`/vault/projects` by default. Dashboard links stay on the same origin and
+preserve the session.
 
 ## CLI sign-in (OAuth application)
 

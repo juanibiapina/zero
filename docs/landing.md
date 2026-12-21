@@ -1,6 +1,6 @@
 # Zero landing site
 
-`https://zeroapps.dev/` is Zero's public landing page. It introduces Vault and Errors and sends visitors to the authenticated dashboard at `https://dash.zeroapps.dev`.
+`https://zeroapps.dev/` is Zero's public landing page. It introduces ZeroVault and sends visitors to the authenticated dashboard at `https://dash.zeroapps.dev`.
 
 The site lives in `apps/zeroapps-landing` (`@zeroapps/landing`). It is a static Astro site served by an asset-only Cloudflare Worker: it has no Worker script, API, storage, Clerk setup, or runtime secrets. `astro build` emits static HTML with the CSS inlined into `<head>` and ships zero client JavaScript.
 
@@ -60,9 +60,10 @@ served verbatim by Workers Assets (exact paths are served directly, before
   `text/xml` (extension-based content type from Workers Assets); Google accepts
   that for sitemaps.
 - `og-image.png` — 1200x630 social preview card (black Zero mark, wordmark, and
-  headline on white, grayscale only). Referenced by the Open Graph and Twitter card tags in
-  `src/pages/index.astro`. Regenerate by screenshotting a 1200x630 HTML with
-  headless Chromium if the brand or copy changes.
+  the hero headline "Secrets for every environment." on white, grayscale only).
+  Referenced by the Open Graph and Twitter card tags in `src/pages/index.astro`.
+  Regenerate by screenshotting a 1200x630 HTML with headless Chromium if the
+  brand or copy changes.
 
 `src/pages/index.astro` also carries Open Graph / Twitter card meta tags and a
 JSON-LD `Organization` + `WebSite` block for rich search and social previews.

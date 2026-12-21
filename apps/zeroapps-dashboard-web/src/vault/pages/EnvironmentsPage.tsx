@@ -17,7 +17,7 @@ import {
   toast,
 } from "@zero/ui";
 import type { Environment } from "@zero/vault-core";
-import * as api from "@/products/vault/lib/api";
+import * as api from "@/vault/lib/api";
 
 export default function EnvironmentsPage() {
   const { project } = useParams<{ project: string }>();

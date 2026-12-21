@@ -25,9 +25,8 @@ const linkClass =
   "font-medium text-foreground underline underline-offset-2 hover:text-primary";
 
 /**
- * The one place a key is created, copied, and revoked. Keys are
- * organization-scoped and authorize every Zero product, so nothing here names
- * a single product as their owner.
+ * The one place a key is created, copied, and revoked. Keys belong to the
+ * organization, so nothing here names a Vault project as their owner.
  */
 export default function KeysPage() {
   const { getToken } = useAuth();

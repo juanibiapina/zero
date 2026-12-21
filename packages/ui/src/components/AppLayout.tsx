@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import {
   Show,
   RedirectToSignIn,
@@ -9,7 +9,6 @@ import {
 } from "@clerk/react";
 import { ExternalLink } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { ProductId, ProductLink } from "../products";
 import { Button } from "./ui/button";
 import { Toaster } from "./ui/sonner";
 import { cn } from "../lib/utils";
@@ -27,50 +26,37 @@ export interface AccountNav {
 }
 
 export interface AppLayoutProps {
-  /** Brand shown top-left: product name, the link target, and an optional icon. */
-  brand: { name: string; icon?: LucideIcon; to: string };
+  /** Brand shown top-left: name, icon, and the link target. */
+  brand: { name: string; icon: LucideIcon; to: string };
   /** Primary nav links. */
   navItems: NavItem[];
   /**
-   * Links that belong to the account rather than to a product. The shell owns
-   * the region, its divider, its label, and where it goes on narrow widths, so
-   * every app gets the same one.
+   * Links that belong to the account rather than to the primary nav. The shell
+   * owns the region, its divider, its label, and where it goes on narrow widths.
    */
   accountNav?: AccountNav;
   /** Where Clerk sends the user after switching/creating an org. */
   afterOrgUrl?: string;
-  /** Full Zero product list (same on every app). Omit to hide the switcher. */
-  products?: ProductLink[];
-  /** Which product this app is, so its row is highlighted. Omit outside a product. */
-  currentProductId?: ProductId;
 }
 
 /**
  * The shared authenticated app shell: a Cloudflare-style left rail (brand +
- * product switcher + product nav + account nav) on desktop with a trimmed top
- * bar, collapsing to a top bar with a native product `<select>` and a
- * horizontal nav strip on mobile. Product-specific bits (brand, nav, current
- * product) are props so every Zero console is one visual family. The account
- * region sits below the product nav and outside the products, which is what
- * tells a user its pages are not owned by either product. A shell can render
- * with no current product (the account pages do): the switcher still lists
- * both products, with neither row marked current. Unauthenticated users are
- * redirected to sign-in.
+ * primary nav + account nav) on desktop with a trimmed top bar, collapsing to
+ * a top bar with the brand and a horizontal nav strip on mobile. The brand and
+ * nav are props. The account region sits below the primary nav, which tells a
+ * user its pages belong to the organization rather than to a Vault project.
+ * Unauthenticated users are redirected to sign-in.
  */
 export function AppLayout({
   brand,
   navItems,
   accountNav,
   afterOrgUrl = "/",
-  products,
-  currentProductId,
 }: AppLayoutProps) {
   const location = useLocation();
-  const navigate = useNavigate();
   const { isLoaded, organization } = useOrganization();
   const BrandIcon = brand.icon;
 
-  const showSelector = products !== undefined;
   const accountLabel = accountNav?.label ?? "Account";
   const accountItems = accountNav?.items ?? [];
 
@@ -78,13 +64,6 @@ export function AppLayout({
   // keep their section lit. Every rail path is a unique prefix today; a future
   // sibling like /keys-something would light up /keys too.
   const isActive = (to: string) => location.pathname.startsWith(to);
-
-  const onMobileProductChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const next = products?.find((p) => p.id === e.target.value);
-    if (next && next.id !== currentProductId) {
-      void navigate(next.href);
-    }
-  };
 
   return (
     <Show when="signed-in" fallback={<RedirectToSignIn />}>
@@ -112,38 +91,9 @@ export function AppLayout({
               to={brand.to}
               className="flex h-14 items-center gap-2 border-b px-4"
             >
-              {BrandIcon && <BrandIcon className="h-5 w-5" />}
+              <BrandIcon className="h-5 w-5" />
               <span className="text-xl font-bold tracking-tight">{brand.name}</span>
             </Link>
-
-            {showSelector && (
-              <div className="flex flex-col gap-1 border-b p-2">
-                {products.map((product) => {
-                  const ProductIcon = product.icon;
-                  const isCurrent = product.id === currentProductId;
-                  const className = cn(
-                    "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                    isCurrent
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  );
-                  if (isCurrent) {
-                    return (
-                      <span key={product.id} className={className} aria-current="page">
-                        <ProductIcon className="h-4 w-4" />
-                        {product.label}
-                      </span>
-                    );
-                  }
-                  return (
-                    <Link key={product.id} to={product.href} className={className}>
-                      <ProductIcon className="h-4 w-4" />
-                      {product.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
 
             <nav aria-label="Product" className="flex flex-1 flex-col gap-1 p-2">
               {navItems.map((item) => (
@@ -204,31 +154,12 @@ export function AppLayout({
           {/* Content column */}
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="sticky top-0 z-50 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:px-6 lg:px-8">
-              {/* Mobile brand + product switcher */}
+              {/* Mobile brand */}
               <div className="flex items-center gap-2 md:hidden">
                 <Link to={brand.to} className="flex items-center gap-2">
-                  {BrandIcon && <BrandIcon className="h-5 w-5" />}
+                  <BrandIcon className="h-5 w-5" />
                   <span className="text-lg font-bold tracking-tight">{brand.name}</span>
                 </Link>
-                {showSelector && (
-                  <select
-                    aria-label="Switch product"
-                    value={currentProductId ?? ""}
-                    onChange={onMobileProductChange}
-                    className="h-9 rounded-md border border-input bg-background px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {currentProductId === undefined && (
-                      <option value="" disabled>
-                        {accountLabel}
-                      </option>
-                    )}
-                    {products.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
               </div>
 
               <div className="ml-auto flex items-center gap-2">
@@ -251,7 +182,7 @@ export function AppLayout({
               </div>
             </header>
 
-            {/* Mobile nav strip: product links, then the account links */}
+            {/* Mobile nav strip: primary links, then the account links */}
             {(navItems.length > 0 || accountItems.length > 0) && (
               <nav
                 aria-label={`Product and ${accountLabel.toLowerCase()}`}

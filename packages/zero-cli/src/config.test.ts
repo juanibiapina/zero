@@ -185,7 +185,7 @@ describe("resolveAuth precedence", () => {
     expect(resolveAuth({ flags: {}, env: {}, context: null, defaultBaseUrl: DEFAULT })).toBeNull();
   });
 
-  it("defaults to the product-neutral API origin when nothing overrides it", () => {
+  it("defaults to the bare api.zeroapps.dev origin when nothing overrides it", () => {
     expect(DEFAULT_BASE_URL).toBe("https://api.zeroapps.dev");
     const auth = resolveAuth({
       flags: {},

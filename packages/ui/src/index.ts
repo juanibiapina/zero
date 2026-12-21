@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * @zero/ui — Shared web shell for the Zero suite
+ * @zero/ui — Shared web shell for the Zero dashboard
  * ============================================================================
  *
  * Clerk auth provider, shadcn `ui/*` primitives, the parameterized AppLayout,
@@ -24,7 +24,6 @@ export {
   type NavItem,
   type AccountNav,
 } from "./components/AppLayout";
-export { getProducts, type ProductLink, type ProductId } from "./products";
 export { SignInPage, type SignInPageProps } from "./pages/SignInPage";
 export { SignUpPage, type SignUpPageProps } from "./pages/SignUpPage";
 

@@ -19,7 +19,7 @@ The Agent uses its own Clerk instance and Worker configuration.
 
 ## Dashboard
 
-The dashboard covers Vault and Errors. It has a separate Clerk instance and
+The dashboard covers Vault. It has a separate Clerk instance and
 Worker configuration from the Agent.
 
 - Endpoint: `https://dash.zeroapps.dev/api/webhooks/clerk`

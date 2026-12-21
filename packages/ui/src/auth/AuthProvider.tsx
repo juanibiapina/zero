@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 /**
  * Wraps the app in Clerk auth using the `VITE_CLERK_PUBLISHABLE_KEY` env var.
- * Shared across every Zero product so auth is configured identically.
+ * Shared so every Zero dashboard page configures auth identically.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;

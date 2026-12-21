@@ -4,6 +4,10 @@ User-facing changes to Zero Vault and the console, most recent first. Zero Error
 
 Agent (Zero assistant) changes live in `apps/agent-api/CHANGELOG.md`, which ships in-product as Zero's Changelog topic.
 
+- 2026-12-21: `zero` 0.8.0 drops the `zero errors` commands. Update with `npm i -g @zeroapps/cli@0.8.0`, or run `pnpm dlx @zeroapps/cli@0.8.0`.
+
+- 2026-12-21: The dashboard sidebar no longer shows a product list that only held Vault. Projects and API keys now sit in the same sidebar on every page, including API keys. The zeroapps.dev link preview and the docs no longer mention other Zero products.
+
 - 2026-12-21: Remove ZeroErrors. The Errors pages in the dashboard, the `zero errors` commands, the `/errors/v1` API and the Errors docs are gone, and stored issues are deleted. Your API key, ZeroVault and `zero vault` work as before.
 
 - 2026-08-15: One project directory can now use a different organization than the rest of your machine. Run `zero login --context <name>` in it, pick that organization in the browser, then `zero context use <name>`: from then on `zero` commands there reach that organization, and everywhere else keeps your usual sign-in. Both sign-ins live side by side, an exported `ZERO_API_KEY` no longer redirects a bound directory to the wrong organization (only `--api-key` still overrides it), and if the project's sign-in is revoked, commands stop and say so instead of quietly using another organization. `zero whoami` names the context that answered, `zero context list` shows what each context carries, and `zero logout` ends the sign-in the current directory uses.

@@ -14,7 +14,7 @@ import {
   useAsyncData,
   AsyncState,
 } from "@zero/ui";
-import * as api from "@/products/vault/lib/api";
+import * as api from "@/vault/lib/api";
 import type { SecretEntry } from "@zero/vault-core";
 
 export default function SecretsPage() {

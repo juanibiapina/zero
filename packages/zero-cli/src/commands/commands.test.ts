@@ -1,7 +1,7 @@
 /**
  * End-to-end command wiring: run the real binary against a stub API and assert
  * the request it makes and the streams it writes. These are the tests that
- * would catch a command moving to the wrong product prefix, or data leaking
+ * would catch a command moving to the wrong path prefix, or data leaking
  * out of stdout into a pipe.
  */
 

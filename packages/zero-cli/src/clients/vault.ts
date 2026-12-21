@@ -5,8 +5,7 @@
  *
  * Every path is prefixed `/vault/v1`, including API keys: `/vault/v1/keys` is
  * the only API-key route for key management, even though the CLI presents
- * `zero keys` at the top level because a key is org-scoped and authorizes
- * every product.
+ * `zero keys` at the top level because a key belongs to the organization.
  *
  * Response shapes are declared inline on purpose. This package publishes to
  * npm with `commander` as its only runtime dependency, so it must not import

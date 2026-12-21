@@ -20,15 +20,15 @@ vi.mock("@zero/ui", async (importOriginal) => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@/products/vault/lib/api", () => ({
+vi.mock("@/vault/lib/api", () => ({
   listProjects: vi.fn(),
   createProject: vi.fn(),
   deleteProject: vi.fn(),
 }));
 
 import { toast } from "@zero/ui";
-import * as api from "@/products/vault/lib/api";
-import ProjectsPage from "@/products/vault/pages/ProjectsPage";
+import * as api from "@/vault/lib/api";
+import ProjectsPage from "@/vault/pages/ProjectsPage";
 
 const listProjects = vi.mocked(api.listProjects);
 const deleteProject = vi.mocked(api.deleteProject);

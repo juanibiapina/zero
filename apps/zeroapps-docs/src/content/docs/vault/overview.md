@@ -30,8 +30,8 @@ Organization
 
 - **Dashboard:** [dash.zeroapps.dev/vault](https://dash.zeroapps.dev/vault):
   projects, environments, and secrets.
-- **API keys:** [dash.zeroapps.dev/keys](https://dash.zeroapps.dev/keys), outside
-  either product, since one key authorizes both. See
+- **API keys:** [dash.zeroapps.dev/keys](https://dash.zeroapps.dev/keys). Keys
+  belong to the organization rather than to a project. See
   [API keys](/account/api-keys/).
 - **Public API:** `https://api.zeroapps.dev/vault/v1`. It takes a bearer token:
   a `zv_…` key, a token from `zero login`, or a token from an

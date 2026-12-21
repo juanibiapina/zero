@@ -5,7 +5,7 @@
  *
  * The shared fetch wrapper for /api/* account-management endpoints. Attaches
  * the Clerk session JWT, sets JSON headers, unwraps errors, and handles 204.
- * Product-specific endpoint functions live in each app and call this.
+ * Endpoint functions live in the dashboard app and call this.
  */
 
 export type GetToken = () => Promise<string | null>;

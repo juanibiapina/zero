@@ -25,7 +25,7 @@ container, or CI that ZeroVault cannot verify. See the
 ## Create a key
 
 1. Sign in at [dash.zeroapps.dev](https://dash.zeroapps.dev).
-2. Open **API keys** in the sidebar, below the product list.
+2. Open **API keys** in the sidebar, under Account.
 3. Give the key a label if you want one (`ci`, `laptop`, `staging-deploy`), and
    click **Create**.
 

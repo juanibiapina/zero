@@ -64,10 +64,9 @@ deploy. Trust the runtime deploy, not the dry run.
 Live examples in this repo:
 
 - `apps/zeroapps-api/cloudflare.config.ts` declares `CLERK_PUBLISHABLE_KEY`,
-  `CLERK_SECRET_KEY`, `ENVIRONMENT`, `MASTER_KEY` and `ZERO_API_KEY`, among
-  others.
+  `CLERK_SECRET_KEY`, `ENVIRONMENT` and `MASTER_KEY`, among others.
 - `apps/zero-api/cloudflare.config.ts` declares `ENVIRONMENT` and
-  `ZERO_API_KEY`, among others.
+  `TYPESAFE_API_KEY`, among others.
 
 ## Removing a custom domain tears down the domain + DNS on deploy
 

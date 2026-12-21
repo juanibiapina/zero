@@ -1,9 +1,9 @@
 /**
  * `zero keys` — org-scoped API keys.
  *
- * Top-level, not under `zero vault`: one key authorizes every Zero product, so
- * a key is not a Vault object. The endpoint still lives at `/vault/v1/keys`,
- * which `VaultClient` owns.
+ * Top-level, not under `zero vault`: a key belongs to the organization, not to
+ * a Vault project. The endpoint lives at `/vault/v1/keys`, which
+ * `VaultClient` owns.
  */
 
 import type { Command } from "commander";
@@ -12,7 +12,7 @@ import { getVaultClient, type AuthFlags } from "../auth.js";
 export function register(program: Command): void {
   const keys = program
     .command("keys")
-    .description("Manage API keys (one key authorizes every Zero product)");
+    .description("Manage API keys (organization-scoped)");
 
   keys
     .command("create")

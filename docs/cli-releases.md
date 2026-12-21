@@ -9,11 +9,13 @@ manual `npm publish` from a laptop.
 
 1. Bump `version` in `packages/zero-cli/package.json`.
 2. Add a `CHANGELOG.md` entry if the release carries user-visible CLI changes.
-3. Update the pinned version in `apps/zeroapps-docs/src/content/docs/vault/cli.mdx`.
-4. Commit to `main` and wait for CI to go green.
-5. Tag and push: `git tag vX.Y.Z && git push origin main --tags`.
-
-Verify with `gh run watch`, then `npm view @zeroapps/cli version`.
+3. Commit to `main` and wait for CI to go green.
+4. Tag and push: `git tag vX.Y.Z && git push origin main --tags`. Verify with
+   `gh run watch`, then `npm view @zeroapps/cli version`.
+5. After npm has the new version, update every `@zeroapps/cli@<old>` pin
+   (`git grep -n '@zeroapps/cli@'`) and run
+   `pnpm add -Dw --save-exact @zeroapps/cli@<new>` for the root devDependency.
+   Docs then never point at a version npm doesn't have.
 
 ## Prerequisite
 

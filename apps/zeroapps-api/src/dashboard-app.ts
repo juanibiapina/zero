@@ -53,7 +53,7 @@ const publicCors = cors({
 
 /**
  * The console's HTTP application. Browser endpoints remain same-origin under
- * /api/{product}; API-key endpoints live under /{product}/v1.
+ * /api/vault; API-key endpoints live under /vault/v1.
  */
 export const createDashboardApp = (env: Env, options: CreateDashboardAppOptions = {}) => {
   const app = new Hono<{ Bindings: Env; Variables: Variables }>();
