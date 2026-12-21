@@ -117,7 +117,7 @@ function ToastRow({ toast }: { toast: Rendered }) {
               {toast.description}
             </button>
           ) : (
-            <p className="truncate text-sm text-muted-foreground">
+            <p className="line-clamp-2 break-words text-sm text-muted-foreground">
               {toast.description}
             </p>
           )

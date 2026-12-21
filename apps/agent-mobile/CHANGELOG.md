@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-21: Fix messages at the bottom of the screen cutting off long text, so you can read which task is back on Home after completing or resolving something.
+
 - 2026-12-21: Tasks can wait for another task, a project, or something you write down. Blocked tasks stay off Home and come back by themselves when what they wait for is done, projects show whether they are Active, Waiting or have no next step, and a new Waiting list under Browse shows everything you wait for. Projects no longer wait as a whole; to set a whole project aside, move it to the Backlog.
 
 - 2026-12-21: Prompts no longer draw diagrams. A diagram shows as a code block with its text, and you can still tap it to comment.

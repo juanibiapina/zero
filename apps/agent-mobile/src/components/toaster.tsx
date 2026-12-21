@@ -203,19 +203,18 @@ function ToastRow({ toast }: { toast: Toast }) {
     action?.onPress();
     defaultToastController.dismiss(toast.id);
   };
-  const content = (
+  const descriptionColor = toast.descriptionAction ? 'text-toast-action' : 'text-foreground-secondary';
+  // Compact toasts read as one sentence that wraps, so a long description such
+  // as "“Send originals by courier” is now on Home" stays readable.
+  const content = compact ? (
+    <Text className="min-w-0 flex-1" numberOfLines={3}>
+      <Text className="font-medium">{toast.message}</Text>
+      {toast.description ? <Text className={descriptionColor}>{` · ${toast.description}`}</Text> : null}
+    </Text>
+  ) : (
     <>
-      <Text className={compact ? (toast.description ? 'shrink-0 font-medium' : 'min-w-0 flex-1 font-medium') : 'w-full font-medium'}>
-        {toast.message}
-      </Text>
-      {toast.description ? (
-        <Text
-          className={`${compact ? 'min-w-0 flex-1' : 'w-full'} ${toast.descriptionAction ? 'text-toast-action' : 'text-foreground-secondary'}`}
-          numberOfLines={compact ? 1 : undefined}
-        >
-          {` · ${toast.description}`}
-        </Text>
-      ) : null}
+      <Text className="w-full font-medium">{toast.message}</Text>
+      {toast.description ? <Text className={`w-full ${descriptionColor}`}>{` · ${toast.description}`}</Text> : null}
     </>
   );
   return (

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-21: Fix messages at the bottom of the screen cutting off long text, so you can read which task is back on Home after completing or resolving something.
+
 - 2026-12-21: Tasks can wait for another task, a project, or something you write down. Blocked tasks stay off Home and come back by themselves when what they wait for is done, projects show whether they are Active, Waiting or have no next step, and a new Waiting list in the navigation shows everything you wait for. Projects no longer wait as a whole; to set a whole project aside, move it to the Backlog.
 
 - 2026-12-10: Show a task's date under it on a project's page instead of a date button; click the task to change its date. Adding a task to a project from Home no longer shows "Filed to project" when the task stays on Home, and the project status panel now shows just the status and its actions.
