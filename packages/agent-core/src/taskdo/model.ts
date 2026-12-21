@@ -4,7 +4,7 @@ import type { MergeableStore, Row } from "tinybase";
 
 import { RecordingModel } from "../recordings/model";
 import { blockerIndex, blockerRefusal, parentRefusal, type BlockerRefusal } from "../tasks/blockers";
-import { unreachableParent } from "../tasks/parent";
+import { taskProjectId, unreachableParent } from "../tasks/parent";
 import { blockersCellValue, readBlockersCell, sameBlocker } from "./task-blockers-cell";
 import { parentCellValue, readParentCell } from "./task-parent-cell";
 import type {
@@ -356,8 +356,7 @@ export class TodoModel {
 
   private refuseParent(task: Task, parent: TaskParent | null | undefined): "cycle" | null {
     if (parent === undefined || parent?.kind !== "project") return null;
-    const current = task.parent?.kind === "project" ? task.parent.projectId : null;
-    if (current === parent.projectId) return null;
+    if (taskProjectId(task) === parent.projectId) return null;
     return parentRefusal(this.project(), task, parent.projectId);
   }
 

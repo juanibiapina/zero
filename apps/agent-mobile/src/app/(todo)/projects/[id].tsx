@@ -5,18 +5,16 @@ import { isNull } from '@tanstack/db';
 import { useLiveQuery } from '@tanstack/react-db';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  blockerIndex,
   compareByOrder,
-  conditionHolds,
   isBasisStale,
   isBlocked,
   markReleased,
   messageOf,
   projectStatusContext,
+  projectWaitingOn,
   releaseFor,
   resolveWithUndo,
   scheduleLabel,
-  shorten,
   taskBlockedCaption,
   toast,
   undoableAction,
@@ -766,17 +764,7 @@ function ProjectWaitingOn({
   data: BlockerData;
   onResolve: (conditionId: string) => void;
 }) {
-  const index = blockerIndex(data);
-  const waits = data.conditions.flatMap((condition) => {
-    const held = conditionHolds(condition.id, index);
-    if (!held.some((task) => taskProjectId(task) === project.id)) return [];
-    const elsewhere = held.filter((task) => taskProjectId(task) !== project.id);
-    const also = elsewhere.map((task) => {
-      const icon = index.projects.get(taskProjectId(task) ?? '')?.icon;
-      return `${icon ? `${icon} ` : ''}${shorten(task.text, 28)}`;
-    });
-    return [{ condition, also: also.length ? `Also holds ${also.join(', ')}` : null }];
-  });
+  const waits = projectWaitingOn(project.id, data);
   if (!waits.length) return null;
   return (
     <View>

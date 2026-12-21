@@ -1,6 +1,5 @@
 // One Project-list policy for pages and selectors.
-import { blockerIndex, type BlockerData } from "../tasks/blockers";
-import { projectDisplayStatus } from "./derive";
+import { blockerIndex, projectAttention, type BlockerData } from "../tasks/blockers";
 import type { Project, ProjectDisplayStatus } from "./types";
 
 const PROJECT_SECTION_ORDER: readonly ProjectDisplayStatus[] = [
@@ -29,7 +28,7 @@ export function projectStatusSections({
   const index = blockerIndex({ projects, tasks, conditions });
   const grouped = new Map<ProjectDisplayStatus, Project[]>();
   for (const project of projects) {
-    const status = projectDisplayStatus(project, index);
+    const status = projectAttention(project, index).status;
     if (status === "done") continue;
     const section = grouped.get(status);
     if (section) section.push(project);

@@ -276,11 +276,11 @@ export const createV1Routes = ({ resolveToday = userToday }: { resolveToday?: Re
     method: "delete",
     path: "/api/v1/projects/{id}",
     tags: ["Projects"],
-    summary: "Delete a Project with its Tasks, Waiting conditions, and Afters",
+    summary: "Delete a Project with its Tasks",
     request: { params: IdParams },
     responses: {
       200: json(
-        z.object({ removed: z.object({ tasks: z.number(), conditions: z.number(), afters: z.number() }) }),
+        z.object({ removed: z.object({ tasks: z.number() }) }),
         "How many of each were removed; deleting a missing Project removes nothing",
       ),
       ...errors({}),

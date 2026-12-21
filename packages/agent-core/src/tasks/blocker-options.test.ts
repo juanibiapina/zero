@@ -56,11 +56,11 @@ describe("blockerSheet", () => {
   it("puts a new condition first, then matching conditions, Projects and Tasks", () => {
     const sheet = blockerSheet(data, find("o1"), "  grundbuch ");
     expect(sheet.create).toEqual({ text: "grundbuch" });
-    expect(sheet.options.map((option) => [option.kind, option.title, option.caption])).toEqual([
+    expect(sheet.options.map((option) => [option.blocker.kind, option.title, option.caption])).toEqual([
       ["waiting", "Grundbuch entered", "Holds ⛓️ 🛡️"],
       ["task", "Send Debeka the Grundbuch", "🛡️ ins"],
     ]);
-    const projects = blockerSheet(data, find("o1"), "d").options.filter((option) => option.kind === "project");
+    const projects = blockerSheet(data, find("o1"), "d").options.filter((option) => option.blocker.kind === "project");
     expect(projects.map((option) => [option.title, option.caption])).toEqual([["⛓️ div", "Until the Project is done"]]);
   });
 

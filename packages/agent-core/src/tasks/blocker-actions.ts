@@ -9,6 +9,7 @@ import { undoableAction, undoableWrite } from "../toast/undoable";
 import { sameBlocker } from "../taskdo/task-blockers-cell";
 import { blockerLabel, releasedBy, releaseLine, shorten, type BlockerChange } from "./blockers";
 import { showsOnHome } from "./home";
+import { taskProjectId } from "./parent";
 import { markReleased } from "./release-flash";
 
 type Feedback = { replica: TaskdoReplica; today: string; onError: (message: string) => void };
@@ -21,10 +22,6 @@ export function releaseFor(replica: TaskdoReplica, change: BlockerChange, today:
   return { ids: released.map((task) => task.id), line: releaseLine(released, snapshot, today) };
 }
 
-function projectIdOf(task: Pick<Task, "parent">): string | null {
-  return task.parent?.kind === "project" ? task.parent.projectId : null;
-}
-
 export function addBlockerWithFeedback({ replica, today, onError, task, blocker }: Feedback & { task: Task; blocker: TaskBlocker }): void {
   const snapshot = replica.snapshot();
   const wasOnHome = showsOnHome(task, snapshot, today);
@@ -32,7 +29,7 @@ export function addBlockerWithFeedback({ replica, today, onError, task, blocker 
   tx.when("settled").catch((e) => onError(messageOf(e)));
   toast(wasOnHome ? "Off Home until it resolves" : "Blocker added", {
     id: "undo",
-    description: blockerLabel(blocker, snapshot, projectIdOf(task)),
+    description: blockerLabel(blocker, snapshot, taskProjectId(task)),
   });
 }
 

@@ -66,6 +66,7 @@ export {
 } from "./tasks/blockers";
 export {
   blockerSheet,
+  projectWaitingOn,
   waitAfterChoices,
   type BlockerOption,
   type BlockerSheet,

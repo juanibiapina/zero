@@ -8,6 +8,7 @@ import { blockerKey, sameBlocker } from "../taskdo/task-blockers-cell";
 import type { Task, TaskBlocker, TaskParent, WaitingCondition } from "../taskdo/types";
 import { scheduleLabel } from "./dates";
 import { compareByOrder } from "./order";
+import { taskProjectId } from "./parent";
 
 // The snapshot the replica publishes: open Tasks, every Project that is not
 // deleted, and open Waiting conditions.
@@ -53,7 +54,7 @@ export function blockerIndex(source: BlockerSource): BlockerIndex {
   if (cached) return cached;
   const byProject = new Map<string, Task[]>();
   for (const task of source.tasks) {
-    const projectId = projectOf(task);
+    const projectId = taskProjectId(task);
     if (!projectId) continue;
     const list = byProject.get(projectId);
     if (list) list.push(task);
@@ -71,10 +72,6 @@ export function blockerIndex(source: BlockerSource): BlockerIndex {
   return index;
 }
 
-function projectOf(task: Pick<Task, "parent">): string | null {
-  return task.parent?.kind === "project" ? task.parent.projectId : null;
-}
-
 function projectDone(index: BlockerIndex, projectId: string | null): boolean {
   return projectId != null && index.projects.get(projectId)?.state === "done";
 }
@@ -83,7 +80,7 @@ function blockerOpen(blocker: TaskBlocker, index: BlockerIndex): boolean {
   switch (blocker.kind) {
     case "task": {
       const target = index.tasks.get(blocker.taskId);
-      return target != null && !projectDone(index, projectOf(target));
+      return target != null && !projectDone(index, taskProjectId(target));
     }
     case "project": {
       const target = index.projects.get(blocker.projectId);
@@ -106,7 +103,7 @@ export function isBlocked(task: { blockers: readonly TaskBlocker[] }, source: Bl
 
 // Loose and Medicine Tasks are always in play; a Project Task needs an in-play Project.
 export function taskInPlay(task: Pick<Task, "parent">, source: BlockerSource): boolean {
-  const projectId = projectOf(task);
+  const projectId = taskProjectId(task);
   return projectId == null || blockerIndex(source).projects.get(projectId)?.state === "in-play";
 }
 
@@ -130,7 +127,7 @@ function reaches(index: BlockerIndex, start: Node[], hit: (node: Node) => boolea
     visited.add(key);
     if (node.kind === "task") {
       const task = index.tasks.get(node.id);
-      if (!task || projectDone(index, projectOf(task))) continue;
+      if (!task || projectDone(index, taskProjectId(task))) continue;
       pending.push(...edges(task, index));
     } else {
       const project = index.projects.get(node.id);
@@ -150,7 +147,7 @@ function edges(task: { blockers: readonly TaskBlocker[] }, index: BlockerIndex):
 }
 
 function hitsTask(task: BlockableTask): (node: Node) => boolean {
-  const projectId = projectOf(task);
+  const projectId = taskProjectId(task);
   return (node) => node.kind === "task" ? node.id === task.id : node.id === projectId;
 }
 
@@ -160,7 +157,7 @@ export function blockerRefusal(source: BlockerSource, task: BlockableTask, block
   const index = blockerIndex(source);
   if (task.blockers.some((entry) => sameBlocker(entry, blocker))) return "duplicate";
   if (blocker.kind === "task" && blocker.taskId === task.id) return "self";
-  if (blocker.kind === "project" && blocker.projectId === projectOf(task)) return "own-project";
+  if (blocker.kind === "project" && blocker.projectId === taskProjectId(task)) return "own-project";
   if (!blockerOpen(blocker, index)) return "missing-blocker";
   const start = edges({ blockers: [blocker] }, index);
   return reaches(index, start, hitsTask(task)) ? "cycle" : null;
@@ -186,7 +183,7 @@ export function projectAttention(project: Project, source: BlockerSource): Proje
   const reasons = new Map<string, TaskBlocker>();
   for (const task of open) {
     for (const blocker of openBlockers(task, index)) {
-      if (blocker.kind === "task" && projectOf(index.tasks.get(blocker.taskId)!) === project.id) continue;
+      if (blocker.kind === "task" && taskProjectId(index.tasks.get(blocker.taskId)!) === project.id) continue;
       if (!reasons.has(blockerKey(blocker))) reasons.set(blockerKey(blocker), blocker);
     }
   }
@@ -205,7 +202,7 @@ export function blockerLabel(blocker: TaskBlocker, source: BlockerSource, fromPr
     case "task": {
       const target = index.tasks.get(blocker.taskId);
       if (!target) return "After a completed task";
-      const projectId = projectOf(target);
+      const projectId = taskProjectId(target);
       const icon = projectId && projectId !== fromProjectId ? index.projects.get(projectId)?.icon : undefined;
       return `After ${icon ? `${icon} ` : ""}${target.text}`;
     }
@@ -217,7 +214,7 @@ export function taskBlockedCaption(task: Pick<Task, "blockers" | "parent">, sour
   const open = openBlockers(task, source);
   if (!open.length) return null;
   const more = open.length > 1 ? ` +${open.length - 1}` : "";
-  return `${blockerLabel(open[0], source, projectOf(task))}${more}`;
+  return `${blockerLabel(open[0], source, taskProjectId(task))}${more}`;
 }
 
 // The Tasks a change would release, computed before the change is written so
@@ -255,7 +252,7 @@ export function releasedBy(source: BlockerSource, change: BlockerChange, today: 
   const next = blockerIndex(after);
   return after.tasks.filter((task) => {
     const before = index.tasks.get(task.id);
-    return before != null && isBlocked(before, index) && !isBlocked(task, next) && !projectDone(next, projectOf(task));
+    return before != null && isBlocked(before, index) && !isBlocked(task, next) && !projectDone(next, taskProjectId(task));
   });
 }
 
@@ -283,6 +280,6 @@ export function releaseLine(released: readonly Task[], source: BlockerSource, to
 // The open Tasks, outside Done Projects, that wait for this condition.
 export function conditionHolds(conditionId: string, source: BlockerSource): Task[] {
   const index = blockerIndex(source);
-  return index.data.tasks.filter((task) => !projectDone(index, projectOf(task)) &&
+  return index.data.tasks.filter((task) => !projectDone(index, taskProjectId(task)) &&
     task.blockers.some((blocker) => blocker.kind === "waiting" && blocker.conditionId === conditionId));
 }

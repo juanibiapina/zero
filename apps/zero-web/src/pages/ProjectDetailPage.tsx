@@ -38,19 +38,17 @@ import { useLocalDay } from "@/lib/local-day";
 import { EmojiGrid } from "@/components/icon-picker";
 import { ProjectDescription } from "@/components/project-description";
 import {
-  blockerIndex,
   isBasisStale,
   compareByOrder,
-  conditionHolds,
   isBlocked,
   markReleased,
   messageOf,
   orderKeyBetween,
   projectStatusContext,
+  projectWaitingOn,
   releaseFor,
   resolveWithUndo,
   scheduleLabel,
-  shorten,
   taskBlockedCaption,
   undoableAction,
   type BlockerData,
@@ -717,17 +715,7 @@ function ProjectWaitingOn({
   data: BlockerData;
   onResolve: (conditionId: string) => void;
 }) {
-  const index = blockerIndex(data);
-  const projectOf = (task: Task) => (task.parent?.kind === "project" ? task.parent.projectId : null);
-  const waits = data.conditions.flatMap((condition) => {
-    const held = conditionHolds(condition.id, index);
-    if (!held.some((task) => projectOf(task) === project.id)) return [];
-    const also = held.filter((task) => projectOf(task) !== project.id).map((task) => {
-      const icon = index.projects.get(projectOf(task) ?? "")?.icon;
-      return `${icon ? `${icon} ` : ""}${shorten(task.text, 28)}`;
-    });
-    return [{ condition, also: also.length ? `Also holds ${also.join(", ")}` : null }];
-  });
+  const waits = projectWaitingOn(project.id, data);
   if (!waits.length) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="waiting-heading">

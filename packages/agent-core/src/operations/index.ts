@@ -3,8 +3,7 @@ import type { MergeableStore } from "tinybase";
 import { z } from "zod";
 
 import { MedicineModel } from "../medicines/model";
-import { projectDisplayStatus } from "../projects/derive";
-import { blockerIndex, conditionHolds, isBlocked } from "../tasks/blockers";
+import { blockerIndex, conditionHolds, isBlocked, projectAttention } from "../tasks/blockers";
 import {
   PromptModel, isPromptHandled, promptChangedAfterHandling, promptStatus, type Prompt, type PromptResult,
 } from "../prompts/model";
@@ -176,7 +175,7 @@ const medicines = (ctx: OperationContext) => new MedicineModel(ctx.store, ctx.no
 
 function withAttention(projects: Project[], model: TodoModel) {
   const index = blockerIndex(model.project());
-  return projects.map((project) => ({ ...project, attention: projectDisplayStatus(project, index) }));
+  return projects.map((project) => ({ ...project, attention: projectAttention(project, index).status }));
 }
 
 export const todoOperations: readonly TodoOperation[] = [

@@ -141,7 +141,7 @@ function BlockerPicker({
         <Text variant="caption" className="px-screen-x pb-1 pt-3 font-semibold">{sheet.heading}</Text>
       ) : null}
       {sheet.options.map((option) => (
-        <BlockerOptionRow key={`${option.kind}:${option.title}`} option={option} onPick={add} />
+        <BlockerOptionRow key={`${option.blocker.kind}:${option.title}`} option={option} onPick={add} />
       ))}
       {sheet.hint ? <Text variant="caption" className="px-screen-x py-3">{sheet.hint}</Text> : null}
       <View className="h-4" />
@@ -152,7 +152,7 @@ function BlockerPicker({
 function BlockerOptionRow({ option, onPick }: { option: BlockerOption; onPick: (blocker: TaskBlocker) => void }) {
   return (
     <OptionRow
-      glyph={option.kind === 'waiting' ? WAITING_GLYPH : AFTER_GLYPH}
+      glyph={glyphOf(option.blocker)}
       title={option.title}
       caption={option.refusal ?? option.caption}
       disabled={option.refusal != null}

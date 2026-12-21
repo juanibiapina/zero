@@ -80,14 +80,14 @@ function BlockerPicker({ task, data, replica, today, onError }: {
       {sheet.create ? <OptionButton glyph={WAITING_GLYPH} title={`Wait for “${sheet.create.text}”`}
         caption="Resolve it by hand when it happens" primary onClick={create} /> : null}
       {sheet.heading ? <p className="px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{sheet.heading}</p> : null}
-      {sheet.options.map((option) => <BlockerOptionButton key={`${option.kind}:${option.title}`} option={option} onPick={add} />)}
+      {sheet.options.map((option) => <BlockerOptionButton key={`${option.blocker.kind}:${option.title}`} option={option} onPick={add} />)}
       {sheet.hint ? <p className="px-3 py-3 text-sm text-muted-foreground">{sheet.hint}</p> : null}
     </div>
   </div>;
 }
 
 function BlockerOptionButton({ option, onPick }: { option: BlockerOption; onPick: (blocker: TaskBlocker) => void }) {
-  return <OptionButton glyph={option.kind === "waiting" ? WAITING_GLYPH : AFTER_GLYPH} title={option.title}
+  return <OptionButton glyph={glyphOf(option.blocker)} title={option.title}
     caption={option.refusal ?? option.caption} disabled={option.refusal != null} onClick={() => onPick(option.blocker)} />;
 }
 

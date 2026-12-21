@@ -9,11 +9,13 @@ import {
   openBlockers,
   projectTasks,
   type BlockerRefusal,
+  shorten,
   type BlockerSource,
 } from "./blockers";
 import { compareByOrder } from "./order";
+import { taskProjectId } from "./parent";
 
-export const REFUSAL_CAPTION: Record<BlockerRefusal, string> = {
+const REFUSAL_CAPTION: Record<BlockerRefusal, string> = {
   duplicate: "Already added",
   self: "Same task",
   "own-project": "Its own Project",
@@ -22,7 +24,6 @@ export const REFUSAL_CAPTION: Record<BlockerRefusal, string> = {
 };
 
 export type BlockerOption = {
-  kind: TaskBlocker["kind"];
   blocker: TaskBlocker;
   title: string;
   caption: string | null;
@@ -45,20 +46,16 @@ const MAX_MATCHES = 7;
 
 type SheetTask = Pick<Task, "id" | "parent" | "blockers">;
 
-function projectOf(task: Pick<Task, "parent">): string | null {
-  return task.parent?.kind === "project" ? task.parent.projectId : null;
-}
-
 export function blockerSheet(source: BlockerSource, task: SheetTask, query: string): BlockerSheet {
   const index = blockerIndex(source);
-  const projectId = projectOf(task);
+  const projectId = taskProjectId(task);
   const option = (blocker: TaskBlocker, title: string, caption: string | null): BlockerOption => {
     const refusal = blockerRefusal(index, task, blocker);
-    return { kind: blocker.kind, blocker, title, caption, refusal: refusal ? REFUSAL_CAPTION[refusal] : null };
+    return { blocker, title, caption, refusal: refusal ? REFUSAL_CAPTION[refusal] : null };
   };
   const holdsCaption = (conditionId: string) => {
     const icons = [...new Set(conditionHolds(conditionId, index).map((held) => {
-      const heldProject = projectOf(held);
+      const heldProject = taskProjectId(held);
       return heldProject ? index.projects.get(heldProject)?.icon ?? "" : "";
     }))].filter(Boolean);
     return icons.length ? `Holds ${icons.join(" ")}` : "Holds nothing";
@@ -66,7 +63,7 @@ export function blockerSheet(source: BlockerSource, task: SheetTask, query: stri
   const conditionOption = (condition: WaitingCondition) =>
     option({ kind: "waiting", conditionId: condition.id }, condition.text, holdsCaption(condition.id));
   const taskOption = (other: Task) => {
-    const otherProject = projectOf(other);
+    const otherProject = taskProjectId(other);
     const project = otherProject && otherProject !== projectId ? index.projects.get(otherProject) : undefined;
     return option({ kind: "task", taskId: other.id }, other.text, project ? `${project.icon} ${project.title}` : null);
   };
@@ -84,7 +81,7 @@ export function blockerSheet(source: BlockerSource, task: SheetTask, query: stri
   const needle = query.trim().toLowerCase();
   if (!needle) {
     const conditions = index.data.conditions.filter((condition) => !attached(condition) &&
-      conditionHolds(condition.id, index).some((held) => projectId != null && projectOf(held) === projectId));
+      conditionHolds(condition.id, index).some((held) => projectId != null && taskProjectId(held) === projectId));
     const others = siblings.filter((sibling) => sibling.id !== task.id);
     const options = [...conditions.map(conditionOption), ...others.map(taskOption)];
     return {
@@ -100,7 +97,7 @@ export function blockerSheet(source: BlockerSource, task: SheetTask, query: stri
     .filter((project) => project.state !== "done" && project.title.toLowerCase().includes(needle));
   const tasks = index.data.tasks
     .filter((other) => other.id !== task.id && other.text.toLowerCase().includes(needle))
-    .sort((a, b) => Number(projectOf(b) === projectId) - Number(projectOf(a) === projectId) || compareByOrder(a, b));
+    .sort((a, b) => Number(taskProjectId(b) === projectId) - Number(taskProjectId(a) === projectId) || compareByOrder(a, b));
   const options = [
     ...conditions.map(conditionOption),
     ...projects.map((project) => option({ kind: "project", projectId: project.id }, `${project.icon} ${project.title}`, "Until the Project is done")),
@@ -122,7 +119,7 @@ const REUSABLE = 4;
 
 export function waitAfterChoices(source: BlockerSource, completed: Task): WaitAfterChoices {
   const index = blockerIndex(source);
-  const projectId = projectOf(completed);
+  const projectId = taskProjectId(completed);
   const tasks = projectId ? projectTasks(projectId, index).filter((task) => task.id !== completed.id) : [];
   const next = tasks.find((task) => compareByOrder(task, completed) > 0) ?? tasks[0];
   return {
@@ -130,4 +127,24 @@ export function waitAfterChoices(source: BlockerSource, completed: Task): WaitAf
     preselected: next ? [next.id] : [],
     reusable: index.data.conditions.slice(0, REUSABLE),
   };
+}
+
+export type ProjectWaitingOn = {
+  condition: WaitingCondition;
+  // "Also holds 🏠 Pay for the new keys": the Tasks elsewhere it holds, or null.
+  also: string | null;
+};
+
+// The open Waiting conditions that hold this Project's Tasks, for its "Waiting on" section.
+export function projectWaitingOn(projectId: string, source: BlockerSource): ProjectWaitingOn[] {
+  const index = blockerIndex(source);
+  return index.data.conditions.flatMap((condition) => {
+    const held = conditionHolds(condition.id, index);
+    if (!held.some((task) => taskProjectId(task) === projectId)) return [];
+    const also = held.filter((task) => taskProjectId(task) !== projectId).map((task) => {
+      const icon = index.projects.get(taskProjectId(task) ?? "")?.icon;
+      return `${icon ? `${icon} ` : ""}${shorten(task.text, 28)}`;
+    });
+    return [{ condition, also: also.length ? `Also holds ${also.join(", ")}` : null }];
+  });
 }
