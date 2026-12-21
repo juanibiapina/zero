@@ -1,6 +1,3 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { todoOperations } from "@zero/agent-core/operations";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,20 +8,11 @@ import { taskDoEnv } from "./taskdo-test-stub";
 function buildApp(methods: object) {
   const env = { ...taskDoEnv(methods), ENVIRONMENT: "test" } as Env;
   const app = new Hono<{ Bindings: Env }>();
-  app.route("/", createMcpRoutes({ resolveToday: async () => "2026-03-10" }));
+  app.route("/", createMcpRoutes());
   return async (input: RequestInfo | URL, init?: RequestInit) => app.fetch(new Request(input, init), env);
 }
 
-async function connect(fetch: ReturnType<typeof buildApp>, userId = "user-abc") {
-  const client = new Client({ name: "test", version: "1.0.0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), {
-    fetch,
-    requestInit: { headers: { Authorization: `Bearer ${userId}` } },
-  }));
-  return client;
-}
-
-describe("todo MCP server", () => {
+describe("MCP route", () => {
   it("asks an unauthenticated client to sign in through the protected resource metadata", async () => {
     const response = await buildApp({})("http://localhost/mcp", {
       method: "POST",
@@ -52,40 +40,17 @@ describe("todo MCP server", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lists one tool per catalog operation with its safety hints", async () => {
-    const client = await connect(buildApp({}));
-    const { tools } = await client.listTools();
+  it("hands an authenticated POST to the caller's TaskDO and returns its response", async () => {
+    const serveMcp = vi.fn(async (request: Request) => new Response(`served ${await request.text()}`, { status: 202 }));
+    const response = await buildApp({ serveMcp })("http://localhost/mcp", {
+      method: "POST",
+      headers: { Authorization: "Bearer user-xyz", "Content-Type": "application/json" },
+      body: '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+    });
 
-    expect(tools.map((tool) => tool.name).sort()).toEqual(todoOperations.map((operation) => operation.name).sort());
-    const deleteProject = tools.find((tool) => tool.name === "projects_delete");
-    expect(deleteProject?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
-    expect(tools.find((tool) => tool.name === "tasks_list")?.annotations).toMatchObject({ readOnlyHint: true });
-    expect(tools.find((tool) => tool.name === "prompts_delete")?.annotations).toMatchObject({ destructiveHint: true });
-  });
-
-  it("runs a tool in the caller's TaskDO with the user's today", async () => {
-    const runOperation = vi.fn(async () => ({ ok: true, changed: true, value: { id: "t1", text: "Buy milk" } }));
-    const client = await connect(buildApp({ runOperation }), "user-xyz");
-
-    const result = await client.callTool({ name: "tasks_create", arguments: { text: "Buy milk" } });
-
-    expect(runOperation).toHaveBeenCalledWith("tasks_create", { text: "Buy milk" }, "2026-03-10");
-    expect(result.structuredContent).toEqual({ id: "t1", text: "Buy milk" });
-    expect(result.isError).toBeFalsy();
-  });
-
-  it("returns a model conflict as a tool error", async () => {
-    const client = await connect(buildApp({ runOperation: async () => ({ ok: false, error: "missing-project" }) }));
-    const result = await client.callTool({ name: "tasks_create", arguments: { text: "x", parent: { kind: "project", projectId: "gone" } } });
-    expect(result).toMatchObject({ isError: true, content: [{ type: "text", text: "missing-project" }] });
-  });
-
-  it("refuses a Medicine write without touching the workspace", async () => {
-    const runOperation = vi.fn();
-    const client = await connect(buildApp({ runOperation }));
-    const result = await client.callTool({ name: "medicines_edit", arguments: { id: "m1", paused: true } });
-    expect(result.isError).toBe(true);
-    expect(runOperation).not.toHaveBeenCalled();
+    expect(serveMcp).toHaveBeenCalledWith(expect.any(Request), "user-xyz");
+    expect(response.status).toBe(202);
+    expect(await response.text()).toBe('served {"jsonrpc":"2.0","method":"notifications/initialized"}');
   });
 
   it("challenges a GET without a token before refusing the method", async () => {

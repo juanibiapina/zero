@@ -1,6 +1,10 @@
 import { createApp } from "./app";
 import type { Env } from "./types";
 
+// The first process.env read in an isolate costs ~4 ms of CPU, and Clerk reads
+// it on every token check. Reading it at startup keeps that out of request CPU.
+void globalThis.process?.env;
+
 // Built once per isolate: building the router and its OpenAPI schemas costs
 // more CPU than serving a request.
 const app = createApp();

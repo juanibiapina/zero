@@ -19,6 +19,8 @@ import {
 } from "./domain";
 import type { SetTranscriptResult } from "@zero/agent-core";
 import { reportError } from "../reporting/posthog";
+import { userToday } from "../today";
+import { serveTodoMcp } from "./mcp";
 import { openaiTranscriber } from "../transcription/openai";
 import { createTranscriptionQueue } from "../transcription/queue";
 
@@ -55,6 +57,14 @@ export class TaskDO extends WsServerDurableObject<Env> {
   runOperation(name: string, input: unknown, today: string): Promise<OperationOutcome> {
     if (this.purging) return Promise.resolve({ ok: false, error: "Account erased" });
     return this.domain.run(name, input, today);
+  }
+
+  serveMcp(request: Request, userId: string): Promise<Response> {
+    return serveTodoMcp(request, {
+      userId,
+      today: () => userToday(this.env, userId),
+      run: (name, input, today) => this.runOperation(name, input, today),
+    });
   }
 
   listProjects(): Project[] {

@@ -80,8 +80,8 @@ them — see the Durable Object Layer below.
 Sets up Hono and the middleware stack:
 
 1. **CORS** — for the dev frontend origin.
-2. **Public routes** — the Clerk webhook (Svix signature) and the MCP server
-   (its own Clerk OAuth check).
+2. **Public routes** — the Clerk webhook (Svix signature) and the MCP route
+   (its own Clerk OAuth check), which forwards to the user's `TaskDO`.
 3. **Clerk middleware + auth guard** — for everything else under `/api/*`.
    The guard verifies the Clerk JWT and stashes `userId` on the Hono context.
    Exception: under `ENVIRONMENT=test` (the hermetic Pixel E2E Worker,

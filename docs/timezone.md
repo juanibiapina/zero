@@ -1,7 +1,7 @@
 # User Timezone
 
 The server needs the user's timezone to know which day is "today" for them: the
-MCP server (`apps/zero-api/src/routes/mcp.ts`) resolves today's date in it before
+MCP server (`apps/zero-api/src/TaskDO/mcp.ts`) resolves today's date in it before
 running a todo operation.
 
 ## Source of truth: the device the user is on

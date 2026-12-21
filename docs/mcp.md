@@ -63,7 +63,10 @@ Open admission lets any CIMD client start a sign-in; the user's Clerk sign-in
 and consent remain the gate. Switch to "Pre-registered and previously connected
 clients" to require each client to be added in the dashboard first.
 
-The server is stateless: each `POST` builds a fresh MCP server. `GET` and
+The Worker verifies the token and forwards each `POST` to the user's `TaskDO`,
+which builds a fresh stateless MCP server for it. Running the server there
+keeps its CPU out of the Worker request, whose CPU limit is the tight one;
+Durable Object CPU has its own. `GET` and
 `DELETE` on `/mcp` return 405. `zero-api` owns `/mcp*` and
 `/.well-known/*` through zone routes on `zero.juanibiapina.dev`, so the web app's
 Worker (`zero-web`) and its SPA fallback never answer them.
@@ -78,7 +81,7 @@ runs against the TinyBase store through `TodoModel`, `MedicineModel`,
 route has no per-tool code; adding an operation to the catalog adds a tool.
 
 - `tasks_list` lists every Task not completed by default. With
-  `view: "home"` it returns the Tasks on the user's Home for the route's today,
+  `view: "home"` it returns the Tasks on the user's Home for the user's today,
   using the same `homeTasks` rule as the apps.
 - `runTodoOperation` validates input, mints IDs that the caller omits, and
   returns `{ ok: true, changed, value }` or `{ ok: false, error }`. Model
@@ -88,7 +91,7 @@ route has no per-tool code; adding an operation to the catalog adds a tool.
   an operation changed the store.
 - `kind` sets the MCP annotations: `read` is read-only, `destructive` sets
   `destructiveHint`.
-- The route resolves the user's today from the `UserDO` timezone (UTC when
+- `TaskDO` resolves the user's today from the `UserDO` timezone (UTC when
   unset). `tasks_complete` defaults `completedOn` to it.
 - An operation's `run` may be async. `prompts_wait` is: it holds the call open
   until the user answers or deletes the Prompt, for at most 50 seconds, under
