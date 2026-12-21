@@ -9,7 +9,6 @@ export default defineConfig({
     compatibilityDate: "2026-06-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint,
-    limits: { cpuMs: 300000 },
     observability: { enabled: true },
     triggers: [
       triggers.fetch({ pattern: "zero.juanibiapina.dev/api/*", zone: "juanibiapina.dev" }),
