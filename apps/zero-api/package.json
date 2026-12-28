@@ -13,18 +13,18 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.1",
-    "@clerk/backend": "^3.38.0",
-    "@clerk/hono": "^1.0.4",
-    "@clerk/mcp-tools": "^1.0.0",
-    "@hono/zod-openapi": "^1.6.4",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@cfworker/json-schema": "^4.2.0",
+    "@clerk/backend": "^3.41.0",
+    "@clerk/hono": "^1.0.9",
+    "@clerk/mcp-tools": "^1.2.1",
+    "@hono/zod-openapi": "^1.7.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@zero/agent-core": "workspace:*",
     "@zeroapps/emoji-suggest": "workspace:*",
     "@zeroapps/recurrence": "workspace:*",
     "@zeroapps/typesafe": "workspace:*",
     "do-orm": "github:juanibiapina/do-orm",
-    "hono": "^5.0.1",
+    "hono": "^5.0.5",
     "tinybase": "10.1.0",
     "zod": "^4.6.7"
   },
@@ -37,7 +37,7 @@
     "cf": "^1.1.0",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.6",
     "vitest": "^5.1.2"
   }
 }
