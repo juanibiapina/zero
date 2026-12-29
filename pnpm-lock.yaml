@@ -54,17 +54,17 @@ importers:
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))
       '@tanstack/db':
-        specifier: 1.0.0-rc.1.8
-        version: 1.0.0-rc.1.8(typescript@6.0.3)
+        specifier: 1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(typescript@6.0.3)
       '@tanstack/query-db-collection':
-        specifier: 1.5.4
-        version: 1.5.4(@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3))(@tanstack/query-core@5.108.7)(typescript@6.0.3)
+        specifier: 1.5.5
+        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)
       '@tanstack/react-db':
-        specifier: 1.0.0-rc.1.8
-        version: 1.0.0-rc.1.8(react@19.3.0)(typescript@6.0.3)
+        specifier: 1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(react@19.3.0)(typescript@6.0.3)
       '@tanstack/react-query':
-        specifier: 5.108.7
-        version: 5.108.7(@types/react@19.3.0)(react@19.3.0)
+        specifier: 5.108.9
+        version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
       '@zero/agent-core':
         specifier: workspace:*
         version: link:../../packages/agent-core
@@ -335,14 +335,14 @@ importers:
         specifier: ^1.5.3
         version: 1.5.3(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/db':
-        specifier: 1.0.0-rc.1.8
-        version: 1.0.0-rc.1.8(typescript@6.0.3)
+        specifier: 1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(typescript@6.0.3)
       '@tanstack/react-db':
-        specifier: 1.0.0-rc.1.8
-        version: 1.0.0-rc.1.8(react@19.3.1)(typescript@6.0.3)
+        specifier: 1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(react@19.3.1)(typescript@6.0.3)
       '@tanstack/react-query':
-        specifier: 5.108.7
-        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
+        specifier: 5.108.9
+        version: 5.108.9(@types/react@19.3.0)(react@19.3.1)
       '@zero/agent-core':
         specifier: workspace:*
         version: link:../../packages/agent-core
@@ -688,11 +688,11 @@ importers:
   packages/agent-core:
     dependencies:
       '@tanstack/db':
-        specifier: 1.0.0-rc.1.8
-        version: 1.0.0-rc.1.8(typescript@6.0.3)
+        specifier: 1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(typescript@6.0.3)
       '@tanstack/query-db-collection':
-        specifier: 1.5.4
-        version: 1.5.4(@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3))(@tanstack/query-core@5.108.7)(typescript@6.0.3)
+        specifier: 1.5.5
+        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)
       '@zeroapps/recurrence':
         specifier: workspace:*
         version: link:../recurrence
@@ -707,8 +707,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@tanstack/react-query':
-        specifier: 5.108.7
-        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
+        specifier: 5.108.9
+        version: 5.108.9(@types/react@19.3.0)(react@19.3.1)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -4822,16 +4822,16 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/db-ivm@1.0.0-rc.1.6':
-    resolution: {integrity: sha512-dMuXUsama1Cr1l2oC7Vyhzd6kxF3GUO6Cgz/Ur8KJ/ekX8M3UWSp8LsSpGes6N7HgGGqElbQigxAoHWFhSZasg==}
+  '@tanstack/db-ivm@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-zkCAJirgTy+EU/VFtrtxEDb3u0D9iHDiGpIKq1jr3PPRafUlqESzJpTBTvbXuey6gGDUSSxlm4vhrOqfXhbosQ==}
     peerDependencies:
       typescript: '>=4.7'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@tanstack/db@1.0.0-rc.1.8':
-    resolution: {integrity: sha512-DvYb2YwXb8/O+tNR7GTtyaRmxPil3xYHxEdcTx8xYJR87jqBbdL76ahjdjswlJXUyFDo/eByQuW/QIrNIPxj8w==}
+  '@tanstack/db@1.0.0-rc.1.10':
+    resolution: {integrity: sha512-rUBQ0PhbZo5DeLLmxq4D3ObDpdaZLBLYXNQw2TYQtMhqZ3vENYZlhvDgRCbSuIoHKtANR06wprUN167LOcRzsQ==}
     peerDependencies:
       typescript: '>=4.7'
     peerDependenciesMeta:
@@ -4842,14 +4842,11 @@ packages:
     resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
     engines: {node: '>=20'}
 
-  '@tanstack/query-core@5.108.6':
-    resolution: {integrity: sha512-HvF8gQzWHTd3rSQcY/0wa11qeeCXSd5AOiqzJGiE6tSnA81Y61/aEgt9j94FcBPscMNof+ViDnWPBCOOrxW2fw==}
+  '@tanstack/query-core@5.108.9':
+    resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
 
-  '@tanstack/query-core@5.108.7':
-    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
-
-  '@tanstack/query-db-collection@1.5.4':
-    resolution: {integrity: sha512-QUfePtXhaNmSZ/6lodj5L70IbE9OZJezh8IprqD1UTszR9RcnSAK0ddiYCo0pZumkHl/mNF/dBbTZUGfq2GPjg==}
+  '@tanstack/query-db-collection@1.5.5':
+    resolution: {integrity: sha512-JzJrJbBPP9zUtfAQncGZcE1bsvn1BnBoqJ+MQ5TPU70WudJ69X/wr0DQXhkA2fcIY7XHagaCxN5FjCdf7E3yTA==}
     peerDependencies:
       '@tanstack/db': ^1.0.0-rc.0
       '@tanstack/query-core': ^5.90.15
@@ -4858,13 +4855,13 @@ packages:
       typescript:
         optional: true
 
-  '@tanstack/react-db@1.0.0-rc.1.8':
-    resolution: {integrity: sha512-YzjVC335bCogHIU1oZOmAjolbe3asswJ8SLFn1aFX6yd82j8MigiPfPXV03UwFjvjk1hEes9kdSxuvihKlvGkA==}
+  '@tanstack/react-db@1.0.0-rc.1.10':
+    resolution: {integrity: sha512-gEa3ug161kc84OZwHYXTLd3NqwunsqKlOhy+QXZiTb2UFbIsbh3HOx2TZrK1mdhdOJepjWD0cA4/7DCNx8BqqQ==}
     peerDependencies:
       react: '>=18.0.0'
 
-  '@tanstack/react-query@5.108.7':
-    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
+  '@tanstack/react-query@5.108.9':
+    resolution: {integrity: sha512-YXyY8FDAJhBCoHvvHjbNCHsjIOgUMNMMmzrV+SMGzkMrLtxFOgPP7C0bvtEOQhYFmNqWVQa07xf93IbaX8aiww==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -12591,7 +12588,7 @@ snapshots:
       '@coinbase/wallet-sdk': 4.3.7(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@4.6.7)
       '@stripe/stripe-js': 5.6.0
       '@swc/helpers': 0.5.21
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.9
       '@wallet-standard/core': 1.1.1
       '@zxcvbn-ts/core': 3.0.4
       '@zxcvbn-ts/language-common': 3.0.4
@@ -12688,7 +12685,7 @@ snapshots:
 
   '@clerk/shared@4.54.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.9
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8
@@ -12698,7 +12695,7 @@ snapshots:
 
   '@clerk/shared@4.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.9
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8
@@ -15253,56 +15250,54 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@tanstack/db-ivm@1.0.0-rc.1.6(typescript@6.0.3)':
+  '@tanstack/db-ivm@1.0.0-rc.1.7(typescript@6.0.3)':
     optionalDependencies:
       typescript: 6.0.3
 
-  '@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3)':
+  '@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@tanstack/db-ivm': 1.0.0-rc.1.6(typescript@6.0.3)
+      '@tanstack/db-ivm': 1.0.0-rc.1.7(typescript@6.0.3)
       '@tanstack/pacer-lite': 0.3.0
     optionalDependencies:
       typescript: 6.0.3
 
   '@tanstack/pacer-lite@0.3.0': {}
 
-  '@tanstack/query-core@5.108.6': {}
+  '@tanstack/query-core@5.108.9': {}
 
-  '@tanstack/query-core@5.108.7': {}
-
-  '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3))(@tanstack/query-core@5.108.7)(typescript@6.0.3)':
+  '@tanstack/query-db-collection@1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@tanstack/db': 1.0.0-rc.1.8(typescript@6.0.3)
-      '@tanstack/query-core': 5.108.7
+      '@tanstack/db': 1.0.0-rc.1.10(typescript@6.0.3)
+      '@tanstack/query-core': 5.108.9
     optionalDependencies:
       typescript: 6.0.3
 
-  '@tanstack/react-db@1.0.0-rc.1.8(react@19.3.0)(typescript@6.0.3)':
+  '@tanstack/react-db@1.0.0-rc.1.10(react@19.3.0)(typescript@6.0.3)':
     dependencies:
-      '@tanstack/db': 1.0.0-rc.1.8(typescript@6.0.3)
+      '@tanstack/db': 1.0.0-rc.1.10(typescript@6.0.3)
       react: 19.3.0
     transitivePeerDependencies:
       - typescript
 
-  '@tanstack/react-db@1.0.0-rc.1.8(react@19.3.1)(typescript@6.0.3)':
+  '@tanstack/react-db@1.0.0-rc.1.10(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@tanstack/db': 1.0.0-rc.1.8(typescript@6.0.3)
+      '@tanstack/db': 1.0.0-rc.1.10(typescript@6.0.3)
       react: 19.3.1
     transitivePeerDependencies:
       - typescript
 
-  '@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.0)':
+  '@tanstack/react-query@5.108.9(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
-      '@tanstack/query-core': 5.108.7
+      '@tanstack/query-core': 5.108.9
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.1)':
+  '@tanstack/react-query@5.108.9(@types/react@19.3.0)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.7
+      '@tanstack/query-core': 5.108.9
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.0
