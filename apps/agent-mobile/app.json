@@ -2,7 +2,7 @@
   "expo": {
     "name": "Zero Agent",
     "slug": "zero-agent",
-    "version": "1.2.32",
+    "version": "1.2.33",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "zeroagent",
