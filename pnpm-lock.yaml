@@ -56,9 +56,12 @@ importers:
       '@tanstack/db':
         specifier: 1.0.0-rc.1.10
         version: 1.0.0-rc.1.10(typescript@6.0.3)
+      '@tanstack/query-core':
+        specifier: 5.108.9
+        version: 5.108.9
       '@tanstack/query-db-collection':
         specifier: 1.5.5
-        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.10)(typescript@6.0.3)
+        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)
       '@tanstack/react-db':
         specifier: 1.0.0-rc.1.10
         version: 1.0.0-rc.1.10(react@19.3.0)(typescript@6.0.3)
@@ -690,9 +693,12 @@ importers:
       '@tanstack/db':
         specifier: 1.0.0-rc.1.10
         version: 1.0.0-rc.1.10(typescript@6.0.3)
+      '@tanstack/query-core':
+        specifier: 5.108.9
+        version: 5.108.9
       '@tanstack/query-db-collection':
         specifier: 1.5.5
-        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.10)(typescript@6.0.3)
+        version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)
       '@zeroapps/recurrence':
         specifier: workspace:*
         version: link:../recurrence
@@ -4836,9 +4842,6 @@ packages:
   '@tanstack/pacer-lite@0.3.0':
     resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
     engines: {node: '>=20'}
-
-  '@tanstack/query-core@5.108.10':
-    resolution: {integrity: sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg==}
 
   '@tanstack/query-core@5.108.9':
     resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
@@ -12600,7 +12603,7 @@ snapshots:
       '@coinbase/wallet-sdk': 4.3.7(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@4.6.7)
       '@stripe/stripe-js': 5.6.0
       '@swc/helpers': 0.5.21
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.9
       '@wallet-standard/core': 1.1.1
       '@zxcvbn-ts/core': 3.0.4
       '@zxcvbn-ts/language-common': 3.0.4
@@ -12701,7 +12704,7 @@ snapshots:
 
   '@clerk/shared@4.55.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.9
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8
@@ -12711,7 +12714,7 @@ snapshots:
 
   '@clerk/shared@4.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.9
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8
@@ -15284,15 +15287,13 @@ snapshots:
 
   '@tanstack/pacer-lite@0.3.0': {}
 
-  '@tanstack/query-core@5.108.10': {}
-
   '@tanstack/query-core@5.108.9': {}
 
-  '@tanstack/query-db-collection@1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.10)(typescript@6.0.3)':
+  '@tanstack/query-db-collection@1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@6.0.3))(@tanstack/query-core@5.108.9)(typescript@6.0.3)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@tanstack/db': 1.0.0-rc.1.10(typescript@6.0.3)
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.9
     optionalDependencies:
       typescript: 6.0.3
 
